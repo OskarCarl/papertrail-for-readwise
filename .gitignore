@@ -1,0 +1,11 @@
+# Credentials — never commit
+poc/.papertrail.json
+
+# Python
+__pycache__/
+*.pyc
+
+# IDE
+.idea/
+*.iml
+.vscode/
