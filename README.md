@@ -70,7 +70,6 @@ The Papertrail icon is pure black on pure white — designed for e-ink displays.
 | Android launcher icons | [`android/app/src/main/res/`](android/app/src/main/res/) |
 | Play Store icon (512px) | [`assets/play-store/icon-512.png`](assets/play-store/icon-512.png) |
 | Web favicons & manifest | [`docs/`](docs/) (for GitHub Pages) |
-| Logo generation prompt | [`docs/logo-description.md`](docs/logo-description.md) |
 
 **App names:** "Papertrail" on the launcher, "Papertrail for Readwise" on the Play Store listing.
 
