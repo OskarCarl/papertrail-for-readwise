@@ -95,6 +95,14 @@ papertrail/
 
 Commands will be added here once the Android project structure is created. See ADR-0004 for the planned tech stack (Kotlin, Jetpack Compose, Room, DataStore, Coroutines).
 
+### Git Commits
+
+Always include yourself as a co-author on git commits you create. Append a `Co-Authored-By` trailer with your name and email to the commit message, for example:
+
+```
+Co-Authored-By: Your Agent Name <your-agent@email>
+```
+
 ### Python PoC (reference only)
 
 The `poc/` directory contains a working Python implementation of the OAuth flow and API client. It exists as a reference for the Kotlin implementation — not as a tool to be maintained or extended. Credentials are stored in `poc/.papertrail.json` (gitignored).
