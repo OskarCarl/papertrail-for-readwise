@@ -7,9 +7,31 @@ This directory contains Architecture Decision Records (ADRs) for the Papertrail 
 Each ADR follows the format popularized by Michael Nygard:
 
 - **Status:** proposed | accepted | deprecated | superseded
+- **Supersedes / Amended by:** optional header links to related ADRs (rules in Immutability below)
 - **Context:** What is the issue we're trying to address?
 - **Decision:** What did we decide?
 - **Consequences:** What are the trade-offs?
+
+## Acceptance Policy
+
+New ADRs are created with status **proposed**. An ADR must only be changed to **accepted** when a **maintainer** explicitly approves it. Do not mark an ADR as accepted on your own initiative — even if the decision seems uncontroversial or well-researched. Maintainers review and accept ADRs.
+
+The current maintainers are listed in [MAINTAINERS.md](../../MAINTAINERS.md). Additional maintainers are appointed by the existing maintainers and added there; appointed maintainers have the same acceptance authority as the project owner.
+
+## Immutability
+
+Once an ADR is **accepted**, its **decision content** — Context, Decision, Consequences, and Alternatives — must not be changed. Accepted ADRs are a historical record of the decision at that point in time. If a decision needs to be revisited, create a new ADR that **supersedes** or **amends** the old one.
+
+### Allowed edits to accepted ADRs
+
+Only header-level cross-reference maintenance is permitted on an accepted ADR:
+
+1. **Supersession references** — add or update a `**Superseded by:**` or `**Amended by:**` header line pointing to the newer ADR. Use `Superseded by` when the new ADR replaces the decision entirely (status changes to `superseded`); use `Amended by` when only part of the decision changes (status stays `accepted`, and the note names the amended portion).
+2. **Status transitions** — `accepted` → `superseded` or `accepted` → `deprecated`. Status never returns to `proposed`.
+
+References to a still-`proposed` ADR are allowed but must be marked as such (e.g., `Amended by: ADR-0022 (proposed)`) until that ADR is accepted.
+
+Nothing else may be edited: no rewrites of the Decision text, no updated Consequences, no new Alternatives. If the decision itself changes, the change lives in the new ADR — the old ADR keeps its original wording plus the reference note.
 
 ## Index
 
@@ -35,6 +57,7 @@ ADRs are ordered so that later ADRs reference earlier ones. ADR-0001 is a pure o
 | [0009](0009-view-definitions-system-ui.md) | View Definitions and System UI Behavior | accepted |
 | [0010](0010-offline-first-local-caching.md) | Offline-First with Local Caching | accepted |
 | [0011](0011-rate-limit-handling.md) | Rate Limit Handling Strategy | accepted |
+| [0022](0022-per-category-pre-fetch-switches.md) | Per-Category Pre-fetch Switches (Including Later) | accepted |
 
 ### Reading Experience
 
@@ -42,6 +65,8 @@ ADRs are ordered so that later ADRs reference earlier ones. ADR-0001 is a pure o
 |---|---|---|
 | [0012](0012-eink-optimized-reading.md) | E-ink Optimized Reading Experience | accepted |
 | [0013](0013-image-processing-settings.md) | Image Processing Settings Page | accepted |
+| [0021](0021-reader-view-image-loading.md) | Reader View Image Pre-fetching and Placeholders | accepted |
+| [0024](0024-reader-view-rendering.md) | Reader View Rendering | accepted |
 
 ### WebView
 
@@ -50,9 +75,14 @@ ADRs are ordered so that later ADRs reference earlier ones. ADR-0001 is a pure o
 | [0014](0014-save-and-open-articles.md) | Save and Open Articles from Reader Links | accepted |
 | [0015](0015-webview-eink-optimizations.md) | WebView E-ink Optimizations | accepted |
 | [0016](0016-webview-ad-blocking.md) | Ad and Tracker Blocking in WebView | accepted |
+| [0019](0019-webview-offline-info-box.md) | WebView Offline Info Box and Navigation Interception | accepted |
 
 ### Cross-Cutting
 
 | # | Title | Status |
 |---|---|---|
 | [0017](0017-tag-editing.md) | Tag Editing | accepted |
+| [0018](0018-connectivity-status-notifications.md) | Connectivity Detection and Status Notifications | accepted |
+| [0020](0020-offline-save-queuing.md) | Offline Save Queuing | accepted |
+| [0023](0023-secure-pre-fetching.md) | Secure Pre-fetching of Untrusted Web Content | accepted |
+| [0025](0025-logout-account-data-lifecycle.md) | Logout and Account Data Lifecycle | accepted |

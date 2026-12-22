@@ -41,7 +41,7 @@ papertrail/
 ## Before Writing Any Code
 
 1. **Read `docs/API_KNOWLEDGE.md`** — contains everything learned about the Readwise API: endpoints, field names, auth header formats, rate limits, and gotchas. Do not re-discover this.
-2. **Read the ADRs in `docs/adr/`** — these define the architectural decisions. Don't contradict accepted ADRs without discussing first. ADRs are ordered so later ones build on earlier ones; start with ADR-0001 for the overview.
+2. **Read the ADRs in `docs/adr/`** — these define the architectural decisions. Don't contradict accepted ADRs without discussing first. ADRs are ordered so later ones build on earlier ones; start with ADR-0001 for the overview. **When working on any ADR (creating, proposing, or revising), first read `docs/adr/README.md`** — it contains the ADR index, format rules, acceptance policy, and immutability constraints.
 3. **Reference `poc/` for implementation patterns** — the Python PoC demonstrates the OAuth flow, API client, and content retrieval. Use it as a reference when implementing the same logic in Kotlin. Do not modify the PoC unless fixing a bug.
 
 ## Key Constraints
@@ -109,6 +109,6 @@ The `poc/` directory contains a working Python implementation of the OAuth flow 
 
 ## When Adding New Features
 
-1. Check if an ADR covers this area — if not, propose one
+1. Check if an ADR covers this area — if not, propose one. **Read `docs/adr/README.md` first** for the index, format, acceptance policy, and immutability rules before creating or modifying any ADR.
 2. Update `docs/API_KNOWLEDGE.md` if you discover new API behavior
 3. Reference `poc/` for implementation patterns when building equivalent Kotlin code
