@@ -1,0 +1,106 @@
+# AGENTS.md
+
+Instructions for AI agents working on this project.
+
+## Project Overview
+
+**Papertrail** — a native Android app for reading Readwise Reader articles on e-ink devices (Boox). The app authenticates via OAuth 2.0, fetches articles from the Readwise Reader API v3, and presents them in an e-ink-optimized reading view.
+
+**Current phase:** Prototyping. A Python proof of concept in `poc/` demonstrates the API integration. The Android app has not been started yet.
+
+## Repository Structure
+
+```
+papertrail/
+├── README.md              # Project overview
+├── AGENTS.md              # This file
+├── AI_POLICY.md           # AI contribution policy
+├── LICENSE                # MIT license
+├── .gitignore             # Excludes credentials
+├── .github/
+│   └── pull_request_template.md  # PR template with mandatory checkboxes
+├── android/               # Android app resources (app code not yet started)
+│   └── app/src/main/res/  # Launcher icons, drawables, values
+├── assets/
+│   └── play-store/        # Play Store listing icon (512px)
+├── docs/                  # GitHub Pages source + project docs
+│   ├── API_KNOWLEDGE.md   # Readwise API reference (read this first!)
+│   ├── logo/
+│   │   └── logo.svg       # SVG master icon
+│   ├── adr/               # Architecture Decision Records
+│   ├── favicon.ico        # Web favicons (for GitHub Pages)
+│   ├── site.webmanifest   # Web app manifest
+│   ├── logo-description.md # Logo generation prompt
+│   └── assets/            # Additional web assets
+├── poc/                   # Python proof of concept (reference only)
+│   ├── auth.py            # OAuth 2.0 + PKCE login flow
+│   ├── reader.py          # CLI for browsing and reading articles
+│   └── .papertrail.json   # Credentials (gitignored, never commit)
+```
+
+## Before Writing Any Code
+
+1. **Read `docs/API_KNOWLEDGE.md`** — contains everything learned about the Readwise API: endpoints, field names, auth header formats, rate limits, and gotchas. Do not re-discover this.
+2. **Read the ADRs in `docs/adr/`** — these define the architectural decisions. Don't contradict accepted ADRs without discussing first. ADRs are ordered so later ones build on earlier ones; start with ADR-0001 for the overview.
+3. **Reference `poc/` for implementation patterns** — the Python PoC demonstrates the OAuth flow, API client, and content retrieval. Use it as a reference when implementing the same logic in Kotlin. Do not modify the PoC unless fixing a bug.
+
+## Key Constraints
+
+### API Constraints (from docs/API_KNOWLEDGE.md)
+
+- **Auth headers differ by token type:** Personal tokens use `Authorization: Token <token>`, OAuth tokens use `Authorization: Bearer <token>`
+- **Content field is `html_content`** (not `html`) — requires `withHtmlContent=true` parameter
+- **Rate limits are per-token:** 20 req/min for LIST, 50 req/min for CREATE. Each user has their own bucket.
+- **Always handle `429` responses** — check `Retry-After` header, use exponential backoff
+- **S3 URLs (`raw_source_url`) expire after ~1 hour** — don't cache them
+
+### Legal Constraints (from docs/API_KNOWLEDGE.md)
+
+- App must be **free** — no charging for access to Readwise content
+- **No Readwise branding** — distinct name, no logos, no implied endorsement
+- **Native app** — do not wrap Readwise web pages in a WebView
+- **F-Droid compatible** — all dependencies must be FOSS, buildable without proprietary SDKs
+
+### Platform Constraints (ADR-0005)
+
+- **No Google Play Services (GMS)** — do not use Firebase, FCM, Play Billing, Play Integrity, or any `com.google.android.gms` dependency
+- **Android Jetpack (AndroidX) is fine** — Room, WorkManager, Compose, DataStore are FOSS and don't require GMS
+- **Must work on GMS-free devices** — some Boox/e-ink devices ship without Google Play Services
+
+### Privacy Constraints (ADR-0006)
+
+- **Zero analytics** — no Firebase, Mixpanel, Matomo, Plausible, or any telemetry SDK
+- **No automatic crash reporting** — nothing phones home without explicit user action
+- **Only feedback mechanism:** user-initiated "Report" button that opens the user's email client with pre-filled anonymized debug info
+- **Debug logs must be anonymized** — no tokens, no personal data, no article content, no device identifiers
+
+### Maintenance Philosophy (ADR-0007)
+
+- **Per-domain toggles are the pressure valve** — when a site breaks, users toggle features off; we don't chase individual site fixes
+- **Use existing FOSS libraries** — don't write custom parsers or extraction logic
+- **Accept imperfection** — ~80% coverage is the goal, not 100%
+
+### E-ink Constraints (ADR-0012)
+
+- Minimize full screen refreshes (expensive on e-ink)
+- High contrast only — no subtle grays or animations
+- Large touch targets (48dp minimum, 56dp+ preferred)
+- Sliders must have +/- buttons alongside the track
+- No pull-to-refresh, no precision gestures, no hover states
+- Page turn overlap is configurable (separate settings for reader view and WebView)
+
+## Development
+
+### Android App (not yet set up)
+
+Commands will be added here once the Android project structure is created. See ADR-0004 for the planned tech stack (Kotlin, Jetpack Compose, Room, DataStore, Coroutines).
+
+### Python PoC (reference only)
+
+The `poc/` directory contains a working Python implementation of the OAuth flow and API client. It exists as a reference for the Kotlin implementation — not as a tool to be maintained or extended. Credentials are stored in `poc/.papertrail.json` (gitignored).
+
+## When Adding New Features
+
+1. Check if an ADR covers this area — if not, propose one
+2. Update `docs/API_KNOWLEDGE.md` if you discover new API behavior
+3. Reference `poc/` for implementation patterns when building equivalent Kotlin code
