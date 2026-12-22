@@ -1,6 +1,6 @@
 # ADR-0014: Save and Open Articles from Reader Links
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-22
 - **Supersedes:** N/A
 - **Related:** ADR-0001 (MVP Scope, P1), ADR-0002 (REST API), ADR-0015 (WebView E-ink Optimizations)

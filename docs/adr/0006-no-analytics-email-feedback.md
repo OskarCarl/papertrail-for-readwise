@@ -1,6 +1,6 @@
 # ADR-0006: No Analytics — User-Initiated Email Feedback Only
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-22
 
 ## Context

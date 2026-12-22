@@ -1,6 +1,6 @@
 # ADR-0010: Offline-First with Local Caching
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-22
 
 ## Context

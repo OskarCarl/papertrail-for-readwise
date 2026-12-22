@@ -1,6 +1,6 @@
 # ADR-0001: MVP Scope and Core Functionality
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-22
 
 ## Context

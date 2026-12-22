@@ -1,6 +1,6 @@
 # ADR-0005: No Dependency on Google Play Services
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-22
 
 ## Context

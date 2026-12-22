@@ -1,6 +1,6 @@
 # ADR-0015: WebView E-ink Optimizations
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-22
 - **Related:** ADR-0014 (Save and Open Articles), ADR-0012 (E-ink Optimized Reading), ADR-0009 (View Definitions and System UI), ADR-0016 (Ad Blocking)
 

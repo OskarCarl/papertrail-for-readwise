@@ -1,6 +1,6 @@
 # ADR-0012: E-ink Optimized Reading Experience
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-22
 - **Related:** ADR-0009 (View Definitions and System UI), ADR-0015 (WebView E-ink Optimizations), ADR-0013 (Image Processing), ADR-0008 (Minimum SDK)
 

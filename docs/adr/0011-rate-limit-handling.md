@@ -1,6 +1,6 @@
 # ADR-0011: Rate Limit Handling Strategy
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-22
 
 ## Context

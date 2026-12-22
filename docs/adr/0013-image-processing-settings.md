@@ -1,6 +1,6 @@
 # ADR-0013: Image Processing Settings Page
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-22
 - **Related:** ADR-0012 (E-ink Optimized Reading), ADR-0015 (WebView E-ink Optimizations)
 

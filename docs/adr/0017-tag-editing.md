@@ -1,6 +1,6 @@
 # ADR-0017: Tag Editing
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-22
 - **Related:** ADR-0001 (MVP Scope, P2), ADR-0009 (View Definitions), ADR-0002 (REST API)
 

@@ -1,6 +1,6 @@
 # ADR-0008: Minimum SDK and Android Version Compatibility
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-22
 - **Related:** ADR-0004 (Native Android), ADR-0012 (E-ink Reading), ADR-0013 (Image Processing)
 

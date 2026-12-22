@@ -1,6 +1,6 @@
 # ADR-0007: Maintenance Philosophy
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-22
 - **Related:** All ADRs, especially ADR-0015 (WebView E-ink), ADR-0016 (Ad Blocking)
 

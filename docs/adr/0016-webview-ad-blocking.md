@@ -1,6 +1,6 @@
 # ADR-0016: Ad and Tracker Blocking in WebView
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-22
 - **Related:** ADR-0015 (WebView E-ink Optimizations), ADR-0005 (No GMS), ADR-0006 (No Analytics)
 

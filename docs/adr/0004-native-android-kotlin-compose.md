@@ -1,6 +1,6 @@
 # ADR-0004: Native Android with Kotlin and Jetpack Compose
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-22
 
 ## Context

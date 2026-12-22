@@ -1,6 +1,6 @@
 # ADR-0009: View Definitions and System UI Behavior
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-22
 - **Related:** ADR-0001 (MVP Scope), ADR-0012 (E-ink Reading), ADR-0015 (WebView)
 
