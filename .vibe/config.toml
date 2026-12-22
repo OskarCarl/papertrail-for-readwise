@@ -1,0 +1,12 @@
+# Project-local MCP connections for Papertrail.
+[[mcp_servers]]
+name = "papertrail-google-docs"
+transport = "streamable-http"
+url = "https://developerknowledge.googleapis.com/mcp"
+startup_timeout_sec = 20.0
+
+# Explicitly use Google's limited unauthenticated tier. No credentials are
+# stored. The answer_query tool is unavailable on this tier.
+[mcp_servers.auth]
+type = "static"
+headers = {}
