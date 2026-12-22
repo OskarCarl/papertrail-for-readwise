@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-22
+- **Amended by:** ADR-0022 — per-category pre-fetch switches; `later` HTML is now pre-fetched by default instead of on-demand only
 
 ## Context
 

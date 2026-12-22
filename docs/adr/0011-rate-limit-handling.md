@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-22
+- **Amended by:** ADR-0022 — pre-fetch locations are now controlled by per-category switches (inbox/feed/later/archive)
 
 ## Context
 
