@@ -50,17 +50,17 @@ Use the operating system's package manager or official installers for:
 |---|---|
 | Docker or a compatible container runtime | Required only for the devcontainer workflow |
 | JDK 17 | Runs host-side Android SDK tools; the devcontainer has its own JDK |
-| Android platform-tools | Provides adb for the host server and physical devices |
-| Android emulator | Runs AVDs on the host |
 | Hardware virtualization support | Required for practical emulator performance |
 | Editor with Dev Containers support | Optional; local builds are also supported |
 
+Android platform-tools (adb) and the emulator are **not** OS-level prerequisites: they are installed via `sdkmanager` in step 3.
+
 Configure the operating system's USB permissions for Android devices and ensure the user can access the container runtime and hardware virtualization. Consult the emulator acceleration guide linked below for platform-specific checks.
 
-Useful checks after installation:
+Useful checks after installation (the `adb`, `emulator`, `sdkmanager`, and `avdmanager` checks only pass once steps 2–3 are done):
 
 ```bash
-command -v adb java emulator sdkmanager
+command -v adb java emulator sdkmanager avdmanager android
 docker info                 # or the equivalent for another runtime
 adb version
 emulator -accel-check
@@ -68,18 +68,23 @@ emulator -accel-check
 
 Do not run adb through the system administrator account. Doing so can create a separately owned adb server and cause authorization problems.
 
-### 2. Install Android SDK command-line tools
+### 2. Install the Android SDK command-line tools
 
-1. Download the command-line tools for the host platform from the [official Android downloads page](https://developer.android.com/studio#command-line-tools-only).
-2. Verify the download using the publisher's published checksum.
-3. Choose a user-writable SDK location and set `ANDROID_HOME` and `ANDROID_SDK_ROOT` to it.
-4. Extract the tools so `sdkmanager` is located at:
+> **Deprecation notice:** `sdkmanager` is deprecated — the `android` binary in the same cmdline-tools directory is its replacement for package operations (`android sdk`). The classic tools (`sdkmanager`, `avdmanager`) remain fully functional, and this guide uses them for package installation and AVD creation because they share one package-path format. See the [Android CLI documentation](https://d.android.com/tools/agents/android-cli) and the project-local `android-cli` agent skill (`.agents/skills/android-cli/SKILL.md`).
+
+1. Download the command-line tools for the host platform from the [official Android downloads page](https://developer.android.com/studio#command-line-tools-only) and verify the publisher's checksum.
+2. Choose a **user-writable** SDK location (for example `$HOME/.android`) and set `ANDROID_HOME` and `ANDROID_SDK_ROOT` to it. The `android` CLI takes a lock file inside the SDK directory and crashes with `AccessDeniedException` if it is not writable.
+3. Extract the tools **into the SDK** so the binaries are located at:
 
 ```text
 $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
+$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager
+$ANDROID_HOME/cmdline-tools/latest/bin/android
 ```
 
-5. Add the following directories to `PATH` using the host platform's convention:
+This layout is required, not cosmetic: `avdmanager` derives the SDK root from its own binary location — it resolves symlinks and ignores `ANDROID_HOME`/`ANDROID_SDK_ROOT` — so the tools must physically live inside the SDK they manage.
+
+4. Add the following directories to `PATH` using the host platform's convention:
 
 ```text
 $ANDROID_HOME/cmdline-tools/latest/bin
@@ -87,32 +92,32 @@ $ANDROID_HOME/platform-tools
 $ANDROID_HOME/emulator
 ```
 
-Review and accept the SDK licenses interactively:
+(Fish example: `set -gx ANDROID_HOME $HOME/.android; set -gx ANDROID_SDK_ROOT $ANDROID_HOME; fish_add_path $ANDROID_HOME/cmdline-tools/latest/bin $ANDROID_HOME/platform-tools $ANDROID_HOME/emulator`.)
 
-```bash
-sdkmanager --licenses
-```
+5. Optionally run `android init` to initialize the CLI environment, and use `android update` to update the CLI itself. A standalone installer for the `android` binary alone also exists; see the `android-cli` skill.
+
+Current cmdline-tools handle license acceptance during install; no separate license step is needed.
+
+> **Telemetry (ADR-0006):** the Android CLI writes usage-metrics spool files by default (under `~/.android/cli/analytics/`). Pass the global `--no-metrics` flag to disable collection.
 
 ### 3. Install host runtime packages
 
-The host needs platform-tools, the emulator, and runtime system images. The compile SDK and build-tools are intended to be installed in the devcontainer instead.
+The host needs platform-tools, the emulator, the API 33 platform, and runtime system images. The compile SDK and build-tools for the app module are intended to be installed in the devcontainer instead.
 
-List available images and choose one matching the host CPU architecture:
+Package paths are given in the semicolon format (for example `system-images;android-33;default;x86_64`), which both `sdkmanager` and `avdmanager` accept. Note that current cmdline-tools *display* slash-format paths in listings (for example `system-images/android-33/default/x86_64`); the semicolon form remains valid input, and the newer `android sdk` command uses the slash form.
+
+List available packages and choose a system image matching the host CPU architecture:
 
 ```bash
 sdkmanager --list
 ```
 
-Install the host tools:
+Install the host tools and the API 33 AOSP image in one command, replacing `<host-abi>` with the appropriate value from the package list, such as `x86_64` or `arm64-v8a`:
 
 ```bash
-sdkmanager "platform-tools" "emulator"
-```
-
-Install the API 33 AOSP image, replacing `<host-abi>` with the appropriate value from the package list, such as `x86_64` or `arm64-v8a`:
-
-```bash
-sdkmanager "system-images;android-33;default;<host-abi>"
+sdkmanager --install "platform-tools" "emulator" \
+  "platforms;android-33" \
+  "system-images;android-33;default;<host-abi>"
 ```
 
 The `default` image is the AOSP choice without Google Play Services. Do **not** substitute `google_apis_playstore`; Papertrail must be tested without GMS per ADR-0005.
@@ -120,36 +125,33 @@ The `default` image is the AOSP choice without Google Play Services. Do **not** 
 Optionally install an API 29 image for minimum-SDK testing:
 
 ```bash
-sdkmanager "system-images;android-29;default;<host-abi>"
+sdkmanager --install "system-images;android-29;default;<host-abi>"
 ```
 
 If platform-tools are installed both by the operating system and the Android SDK, check which adb is selected with `command -v adb` and keep client/server versions compatible. There must be only one host adb server.
 
 ### 4. Create and start an AVD
 
-List available device definitions and choose one:
-
-```bash
-avdmanager list device
-```
-
-Replace `<device-id>` and `<host-abi>` with values appropriate for the host, then create the AVD. The command intentionally has no force/overwrite option:
+With the SDK layout from step 2, `avdmanager` sees the packages installed in step 3. Create the AVD with the semicolon-format package path; device ids come from `avdmanager list device` and are shared with the CLI profiles (for example `medium_tablet`):
 
 ```bash
 avdmanager create avd \
   --name papertrail-api33 \
   --package "system-images;android-33;default;<host-abi>" \
-  --device "<device-id>"
+  --device "medium_tablet"
 ```
 
-Start it on the host:
+Start it with the Android CLI (`start` returns when the device is fully booted; stop it with `android emulator stop`):
 
 ```bash
-emulator -accel-check
-emulator -avd papertrail-api33
+android emulator start papertrail-api33
 ```
 
-An optional `papertrail-api29` AVD can be created the same way using the API 29 image.
+> **Wayland note:** the emulator's bundled Qt lacks the `wayland` platform plugin, so a windowed start fails on Wayland sessions with a Qt platform plugin error. Force the X11 plugin (runs through XWayland): `QT_QPA_PLATFORM=xcb android emulator start papertrail-api33`. Alternatively start headless with `android emulator start --headless papertrail-api33`. On X11 sessions no workaround is needed.
+
+An optional `papertrail-api29` AVD can be created the same way using the API 29 image. Alternatively, the AVD can be created once in Android Studio's Device Manager (select the AOSP `default` image); the CLI manages such AVDs the same way.
+
+> **Warning:** `android emulator create <profile>` defaults to Google Play Store images (with GMS), ignores already-installed images, and has no system-image option — do not use it for Papertrail AVDs (ADR-0005).
 
 ### 5. Connect a physical device
 
@@ -172,7 +174,7 @@ USB authorization and device detection always remain host responsibilities. If t
 A future `.devcontainer/devcontainer.json` and Dockerfile should automate only the build/environment plane:
 
 - A pinned JDK 17 image and pinned Android command-line tools.
-- Initial build packages `platforms;android-37` and `build-tools;36.0.0`, aligned with the current AGP baseline. These must be revisited if the Android module selects a different AGP/compile SDK.
+- Initial build packages `platforms;android-37.0` and `build-tools;36.0.0` (semicolon format; verify exact names with `sdkmanager --list` — there is no plain `android-37`, only `37.0`/`37.1`/`37.2`), aligned with the current AGP baseline. These must be revisited if the Android module selects a different AGP/compile SDK.
 - SDK platform-tools for the **adb client**, with `ANDROID_HOME` and `ANDROID_SDK_ROOT` set consistently.
 - The project workspace and persistent Gradle caches.
 - Optional editor/language-tooling customizations where supported; these must not become project requirements.
@@ -210,8 +212,8 @@ Start adb and either the emulator or the physical device:
 adb start-server
 adb devices -l
 
-# For the emulator:
-emulator -avd papertrail-api33
+# For the emulator (see section 4 for the Wayland/Qt note):
+android emulator start papertrail-api33
 ```
 
 For hardware, plug in the device instead of starting the emulator. When both are connected, select the target explicitly with `adb -s SERIAL` or `ANDROID_SERIAL`.
@@ -256,6 +258,8 @@ adb -s SERIAL exec-out screencap -p > screen.png
 
 The baseline workflow is editing/building with the contributor's chosen tools and using adb for installation, logs, screenshots, and device inspection. Integrated breakpoints are editor-dependent and are not included.
 
+The Android CLI offers optional conveniences on top of adb — `android install` (incremental APK installation), `android run` (deploy and launch), `android screen capture` (PNG screenshots), and `android layout` (UI hierarchy as JSON); see the `android-cli` skill. These do not replace the host-adb authority model above.
+
 ## Troubleshooting
 
 | Symptom | What to check manually |
@@ -266,6 +270,9 @@ The baseline workflow is editing/building with the contributor's chosen tools an
 | `offline` | On the host, run `adb kill-server`, reconnect USB or restart the emulator, then run `adb start-server`. |
 | Physical device not listed | Check USB debugging, cable/port, operating-system device permissions, and host `adb devices` without the container. |
 | Emulator reports no acceleration | Run `emulator -accel-check` and follow the platform-specific acceleration guide. |
+| Emulator fails to start with a Qt platform plugin error | Wayland session and the emulator's bundled Qt lacks the `wayland` plugin; start with `QT_QPA_PLATFORM=xcb` (XWayland) or `--headless` (section 4). |
+| `avdmanager`: "Package path is not valid" / "Valid system image paths are: null" | `avdmanager` derives the SDK root from its own binary location and ignores `ANDROID_HOME`; ensure cmdline-tools physically lives in `$ANDROID_HOME/cmdline-tools/latest` (step 2), the image is installed in that SDK (step 3), and the package path uses the semicolon format. |
+| `android sdk` commands crash with `AccessDeniedException` | The SDK directory is not user-writable (the CLI locks a file inside it). Move `ANDROID_HOME`/`ANDROID_SDK_ROOT` to a user-writable location. |
 | Gradle cannot find the SDK | Confirm that `ANDROID_HOME`/`ANDROID_SDK_ROOT` are correct and install the module's requested compile SDK in the build environment. |
 | `android/gradlew` is missing | The Android module has not been created yet; this is expected in the current repository. |
 | Container changes do not appear | Manually rebuild/recreate and reopen the devcontainer if the editor did not do so automatically. |
@@ -283,7 +290,9 @@ The baseline workflow is editing/building with the contributor's chosen tools an
 
 - [Dev Containers specification](https://containers.dev/)
 - [Dev Container configuration reference](https://containers.dev/implementors/json_reference/)
-- [Android sdkmanager](https://developer.android.com/tools/sdkmanager)
+- [Android sdkmanager](https://developer.android.com/tools/sdkmanager) (deprecated, still used in this guide)
+- [Android CLI (the replacement for sdkmanager)](https://developer.android.com/tools/agents/android-cli)
+- [android-cli agent skill](https://github.com/android/skills/tree/main/devtools/android-cli) (installed project-local at `.agents/skills/android-cli/`)
 - [Android adb](https://developer.android.com/tools/adb)
 - [Android emulator acceleration](https://developer.android.com/studio/run/emulator-acceleration)
 - [Managing AVDs](https://developer.android.com/studio/run/managing-avds)
