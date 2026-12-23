@@ -1,0 +1,48 @@
+[
+  // Project tasks for the daily build and test flow (DEVELOPMENT.md).
+  // These run in Zed's integrated terminal inside the devcontainer; the adb
+  // tasks require the host adb server and bridge forwarders to be running
+  // (scripts/host-adb-bridge.sh on the host, after the container has started).
+  // With multiple devices attached, adb requires -s SERIAL — run adb manually
+  // in a terminal or set ANDROID_SERIAL instead of using these tasks.
+  {
+    "label": "adb: list devices",
+    "command": "adb devices -l",
+    "shell": { "program": "/bin/bash" },
+    "reveal": "always"
+  },
+  {
+    "label": "adb: logcat",
+    "command": "adb logcat -v threadtime",
+    "shell": { "program": "/bin/bash" },
+    "use_new_terminal": true,
+    "reveal": "always"
+  },
+  {
+    "label": "adb: shell",
+    "command": "adb shell",
+    "shell": { "program": "/bin/bash" },
+    "use_new_terminal": true,
+    "reveal": "always"
+  },
+  {
+    "label": "adb: screenshot",
+    "command": "adb exec-out screencap -p > /tmp/papertrail-screen.png && echo saved to /tmp/papertrail-screen.png",
+    "shell": { "program": "/bin/bash" },
+    "reveal": "always"
+  },
+  {
+    // Blocked until the Android module exists (android/gradlew is missing).
+    "label": "build: assembleDebug",
+    "command": "cd android && ./gradlew assembleDebug",
+    "shell": { "program": "/bin/bash" },
+    "reveal": "always"
+  },
+  {
+    // Blocked until a debug APK has been built (see "build: assembleDebug").
+    "label": "install: app-debug.apk",
+    "command": "cd android && adb install -r app/build/outputs/apk/debug/app-debug.apk",
+    "shell": { "program": "/bin/bash" },
+    "reveal": "always"
+  }
+]

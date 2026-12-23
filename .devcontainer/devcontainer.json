@@ -1,0 +1,17 @@
+{
+  "name": "Papertrail (Android build)",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": "."
+  },
+  "runArgs": [
+    "--add-host=host.docker.internal:host-gateway"
+  ],
+  "containerEnv": {
+    "ADB_SERVER_SOCKET": "tcp:host.docker.internal:5037"
+  },
+  "remoteUser": "developer",
+  "mounts": [
+    "source=papertrail-gradle-cache,target=/home/developer/.gradle,type=volume"
+  ]
+}

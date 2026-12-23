@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# adb client wrapper for the Papertrail devcontainer.
+#
+# The container must never run its own adb server: the single adb server lives
+# on the host (DEVELOPMENT.md, "Setup layout"). This wrapper:
+#   1. refuses server-lifecycle subcommands (start-server / kill-server) —
+#      those are host-side operations;
+#   2. fails with an actionable message when the host adb server is
+#      unreachable through ADB_SERVER_SOCKET (set in devcontainer.json);
+#   3. otherwise execs the real adb client, which connects to the host server.
+set -u
+
+real_adb="${ANDROID_HOME:-/opt/android-sdk}/platform-tools/adb"
+
+case "${1:-}" in
+  start-server|kill-server)
+    echo "adb: '${1}' is a host-side operation in this devcontainer." >&2
+    echo "Run it on the host; if the bridge forwarders stopped, re-run" >&2
+    echo "scripts/host-adb-bridge.sh on the host afterwards." >&2
+    echo "See DEVELOPMENT.md -> 'Host adb bridge'." >&2
+    exit 1
+    ;;
+esac
+
+socket="${ADB_SERVER_SOCKET:-}"
+if [[ "$socket" != tcp:* ]]; then
+  echo "adb: ADB_SERVER_SOCKET is not set to the tcp: host-bridge socket." >&2
+  echo "Expected e.g. tcp:host.docker.internal:5037 (set by devcontainer.json)." >&2
+  echo "See DEVELOPMENT.md -> 'Host adb bridge'." >&2
+  exit 1
+fi
+
+hostport="${socket#tcp:}"
+host="${hostport%:*}"
+port="${hostport##*:}"
+
+if ! (exec 3<>"/dev/tcp/${host}/${port}") 2>/dev/null; then
+  echo "adb: cannot reach the host adb server at ${host}:${port}." >&2
+  echo "On the host, run:" >&2
+  echo "  adb start-server" >&2
+  echo "  scripts/host-adb-bridge.sh" >&2
+  echo "See DEVELOPMENT.md -> 'Host adb bridge' for details." >&2
+  exit 1
+fi
+
+exec "$real_adb" "$@"

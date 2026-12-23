@@ -8,7 +8,7 @@ This guide describes the selected hybrid setup: reproducible Android builds in a
 
 Contributors may use any operating system and editor. A devcontainer is optional: contributors who do not use one can install the same build tools locally. No editor-specific plugin is required by the project.
 
-> **Current repository limitation:** there is no `.devcontainer/` configuration or `android/gradlew` yet. The devcontainer behavior below is a **planned automation contract**, not functionality that is already active. This document does not install software or change host configuration.
+> **Current repository limitation:** `android/gradlew` does not exist yet (the Android module has not been created), so container builds are blocked until then. The `.devcontainer/` configuration and the host-adb bridge described below are active and verified — see "Devcontainer configuration".
 
 ## Setup layout
 
@@ -28,12 +28,12 @@ Editor
 | Responsibility | Host | Devcontainer |
 |---|---|---|
 | Container runtime and editor | Manual prerequisites | Connection method depends on the editor |
-| JDK and Android build SDK | Optional when building locally | **Planned:** installed and pinned by the image |
-| Gradle | Wrapper comes with the future Android module | **Planned:** builds use `android/gradlew`, never system Gradle |
+| JDK and Android build SDK | Optional when building locally | Installed and pinned by the image |
+| Gradle | Wrapper comes with the future Android module | Builds use `android/gradlew`, never system Gradle |
 | Emulator and system images | Manual installation and AVD creation | Deliberately not installed |
 | Physical device/USB access | Manual device authorization | No USB passthrough |
-| adb server | Manual start; sole device authority | **Planned:** client connects to the host server |
-| APK installation and logcat | Always available as a fallback | **Planned:** available through the host-adb bridge |
+| adb server | Manual start; sole device authority | Client connects to the host server via the host-adb bridge |
+| APK installation and logcat | Always available as a fallback | Available through the host-adb bridge |
 | Integrated breakpoint debugging | Depends on the editor | Not included; use adb/logcat |
 
 This split avoids privileged containers, USB device passthrough, emulator display forwarding, and competing adb servers.
@@ -169,44 +169,86 @@ adb devices -l
 
 USB authorization and device detection always remain host responsibilities. If the device is absent, check the cable/port, USB mode, operating-system device permissions, and host `adb devices` before investigating the container.
 
-## Planned devcontainer automation
+## Devcontainer configuration
 
-A future `.devcontainer/devcontainer.json` and Dockerfile should automate only the build/environment plane:
+The devcontainer automates only the build/environment plane:
 
-- A pinned JDK 17 image and pinned Android command-line tools.
-- Initial build packages `platforms;android-37.0` and `build-tools;36.0.0` (semicolon format; verify exact names with `sdkmanager --list` — there is no plain `android-37`, only `37.0`/`37.1`/`37.2`), aligned with the current AGP baseline. These must be revisited if the Android module selects a different AGP/compile SDK.
-- SDK platform-tools for the **adb client**, with `ANDROID_HOME` and `ANDROID_SDK_ROOT` set consistently.
-- The project workspace and persistent Gradle caches.
-- Optional editor/language-tooling customizations where supported; these must not become project requirements.
-- Gradle builds through the Android module's checked-in wrapper. The container must not install or substitute its own Gradle version.
-- An adb client connection to the host server. The connection mechanism depends on the host platform and container runtime and must be documented with the eventual configuration.
+| File | Role |
+|---|---|
+| `.devcontainer/Dockerfile` | Image: pinned JDK 17, pinned Android command-line tools, build SDK packages, non-root user |
+| `.devcontainer/devcontainer.json` | Runtime wiring: host-adb bridge address, Gradle cache volume, remote user |
+| `.devcontainer/adb` | adb client wrapper, installed in the image at `/usr/local/bin/adb` |
+| `scripts/host-adb-bridge.sh` | **Host-side** helper that forwards the host adb server to the container network |
 
-The configuration should **not**:
+Image contents (all pinned):
+
+- Base image `eclipse-temurin:17-jdk-noble`, pinned by multi-arch digest (JDK 17).
+- Android command-line tools `commandlinetools-linux-17093898`, pinned by SHA-256 (the download was verified against the publisher's SHA-1 in the official repository XML), installed at `$ANDROID_HOME/cmdline-tools/latest` — the physical layout `avdmanager` requires.
+- Build packages `platforms;android-37.0`, `build-tools;36.0.0`, and `platform-tools` (semicolon format; verify exact names with `sdkmanager --list` — there is no plain `android-37`, only `37.0`/`37.1`/`37.2`), aligned with the current AGP baseline. Revisit these if the Android module selects a different AGP/compile SDK. Current cmdline-tools accept licenses during install; no separate license step is needed.
+- `ANDROID_HOME` and `ANDROID_SDK_ROOT` both set to `/opt/android-sdk`.
+- A non-root user `developer` (UID 1000, renamed from the base image's `ubuntu` user). Runtimes that implement `updateRemoteUserUID` remap the UID to the host user automatically.
+- A persistent Gradle cache via the named volume `papertrail-gradle-cache` (mounted at the user's `~/.gradle` by `devcontainer.json`).
+
+The configuration does **not**:
 
 - install the emulator or AVD system images;
 - pass through USB devices or run the container as privileged;
 - mount the container runtime's control socket into the container;
+- install or substitute a Gradle version (builds go through the Android module's checked-in wrapper once it exists);
 - start a second adb server when the host server is unreachable;
 - expose adb to all network interfaces; or
 - require a particular editor or debugger.
 
-If the host-adb connection is unavailable, container adb commands should fail with a useful host-setup message. The fallback is to run adb on the host against the shared project workspace.
+### Host adb bridge
+
+The container has no adb server of its own. Its adb **client** reaches the single host adb server over TCP:
+
+1. On the host, the adb server listens on `127.0.0.1:5037` as usual.
+2. `scripts/host-adb-bridge.sh` (run on the **host**) starts `socat` forwarders that bind each local Docker bridge gateway address (for example `172.17.0.1:5037`) and forward to `127.0.0.1:5037`. Only Docker bridge interfaces are bound — adb is never exposed on the LAN or other host interfaces.
+3. In the container, `host.docker.internal` resolves to the container network's gateway (`runArgs: --add-host=host.docker.internal:host-gateway`), and `ADB_SERVER_SOCKET=tcp:host.docker.internal:5037` (set via `containerEnv`) points the adb client at the forwarder.
+
+Usage — run on the host, after the container has been started at least once (Docker brings a bridge interface up only when the first container attaches to it):
+
+```bash
+adb start-server               # host adb server (sole device authority)
+scripts/host-adb-bridge.sh     # start forwarders; idempotent, safe to re-run
+scripts/host-adb-bridge.sh --status
+scripts/host-adb-bridge.sh --stop
+```
+
+The `adb` on the container's `PATH` is a wrapper (`.devcontainer/adb`) that enforces the contract:
+
+- `adb start-server` / `adb kill-server` are refused with a message to run them on the host — the container can never start or kill a server.
+- If the host server is unreachable through the bridge, every adb command fails with an actionable host-setup message instead of starting a second server.
+- Otherwise it execs the real client, which talks to the host server.
+
+If the host-adb connection is unavailable, the fallback is to run adb on the host against the shared project workspace.
+
+> **Version alignment:** the image's platform-tools currently match the host's (37.0.3). If the host adb is upgraded, rebuild the image so client and server versions stay compatible.
 
 ### Opening and rebuilding the container
 
-Once the configuration exists:
-
 1. Open the repository with an editor that supports the Dev Containers specification.
 2. Use that editor's command to reopen the project in the container.
-3. Start the host adb server before using container-side adb commands.
+3. On the host, start the adb server and the bridge forwarders before using container-side adb commands:
+
+   ```bash
+   adb start-server
+   scripts/host-adb-bridge.sh
+   ```
 
 Rebuild behavior varies by editor. After changing the devcontainer configuration, manually rebuild/recreate the container if the editor does not do so automatically.
 
+Editor-specific notes:
+
+- **Zed:** does not honor the `remoteUser` property (the image's default user `developer`, UID 1000, applies instead — matching typical Linux hosts) and does not rebuild automatically when `devcontainer.json` changes; restart the container manually. Zed may ask for confirmation before applying `runArgs`/`mounts` from a project's devcontainer configuration.
+- Runtimes that implement `updateRemoteUserUID` (for example the Dev Containers CLI and VS Code on Linux) remap the container user's UID to the host user, so files created in the shared workspace keep host ownership.
+
 ## Daily build and test workflow
 
-### On the host
+The steps below are **ordered**: the host-adb bridge forwarders can only bind once the devcontainer has started, because Docker brings a bridge interface up only when the first container attaches to it.
 
-Start adb and either the emulator or the physical device:
+### 1. On the host: adb server and device
 
 ```bash
 adb start-server
@@ -218,7 +260,23 @@ android emulator start papertrail-api33
 
 For hardware, plug in the device instead of starting the emulator. When both are connected, select the target explicitly with `adb -s SERIAL` or `ANDROID_SERIAL`.
 
-### In the devcontainer
+### 2. Start the devcontainer
+
+Open (or reopen) the project in the container with your editor's Dev Containers command.
+
+### 3. On the host: start the adb bridge forwarders
+
+```bash
+scripts/host-adb-bridge.sh
+```
+
+Run this **only after step 2**. Before the container has started, the bridge addresses are not up yet and the script warns and skips them — re-run it afterwards (it is idempotent).
+
+### 4. In the devcontainer: build, install, debug
+
+```bash
+adb devices -l
+```
 
 After the Android module and its wrapper have been added:
 
@@ -227,9 +285,11 @@ cd android
 ./gradlew assembleDebug
 ```
 
-At present this step is blocked because `android/gradlew` does not exist. Creating the Android application module is separate from this tooling guide.
+At present the build step is blocked because `android/gradlew` does not exist. Creating the Android application module is separate from this tooling guide.
 
-Contributors building locally can run the same wrapper command with their local JDK and Android build SDK.
+Zed users: `.zed/tasks.json` defines project tasks for the container-side steps above (task spinner: `adb: list devices`, `adb: logcat`, `adb: shell`, `adb: screenshot`, `build: assembleDebug`, `install: app-debug.apk`), and `.zed/settings.json` pins the integrated terminal shell to bash, which is what the devcontainer image provides. The Kotlin extension (zed-extensions/zed-kotlin) must be installed manually from Zed's extension gallery (`auto_install_extensions` is not allowed in project config); `.zed/settings.json` sets kotlin-language-server's JVM target to 17, matching the container JDK, and the extension downloads its language server inside the container on first use. The tasks assume a single attached device; with several, run adb manually with `-s SERIAL`.
+
+Contributors building locally can run the same wrapper command with their local JDK and Android build SDK. Steps 2–3 are devcontainer-only; local builds skip them and run adb directly on the host.
 
 ### Install and debug with adb
 
@@ -264,7 +324,9 @@ The Android CLI offers optional conveniences on top of adb — `android install`
 
 | Symptom | What to check manually |
 |---|---|
-| No devices in the container | Is the host adb server running? Is the planned host-adb bridge configured? Run `adb devices` on the host first. Do not start a second container server. |
+| No devices in the container | Run `adb devices` on the host first. Then check the host adb server is running and the forwarders are up: `scripts/host-adb-bridge.sh --status`. Do not start a second container server. |
+| `adb: cannot reach the host adb server at host.docker.internal:5037` | On the host, run `adb start-server` and `scripts/host-adb-bridge.sh`. If the script warns that a bridge address is not up, start the devcontainer first (Docker brings bridge interfaces up with the first attached container) and re-run the script. |
+| Container user or file ownership looks wrong (for example in Zed) | Zed does not honor `remoteUser`; the image default user `developer` (UID 1000) applies. On hosts where the user is not UID 1000, prefer a runtime with `updateRemoteUserUID` support or adjust ownership of workspace files. |
 | adb client/server version mismatch | Align the container platform-tools client with the host, or run adb directly on the host. Restart only the host server after aligning versions. |
 | `unauthorized` | Accept the device prompt; revoke old USB debugging authorizations if necessary. |
 | `offline` | On the host, run `adb kill-server`, reconnect USB or restart the emulator, then run `adb start-server`. |
@@ -275,7 +337,7 @@ The Android CLI offers optional conveniences on top of adb — `android install`
 | `android sdk` commands crash with `AccessDeniedException` | The SDK directory is not user-writable (the CLI locks a file inside it). Move `ANDROID_HOME`/`ANDROID_SDK_ROOT` to a user-writable location. |
 | Gradle cannot find the SDK | Confirm that `ANDROID_HOME`/`ANDROID_SDK_ROOT` are correct and install the module's requested compile SDK in the build environment. |
 | `android/gradlew` is missing | The Android module has not been created yet; this is expected in the current repository. |
-| Container changes do not appear | Manually rebuild/recreate and reopen the devcontainer if the editor did not do so automatically. |
+| Container changes do not appear | Manually rebuild/recreate and reopen the devcontainer if the editor did not do so automatically (Zed never does this automatically). |
 
 ## Project constraints to preserve
 

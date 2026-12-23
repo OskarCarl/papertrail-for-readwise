@@ -1,0 +1,31 @@
+{
+  // Project-specific Zed settings for Papertrail.
+  // The devcontainer image provides bash (no fish/zsh), so pin the integrated
+  // terminal shell to bash. Note: this also applies when the project is opened
+  // on the host outside the devcontainer.
+  "terminal": {
+    "shell": {
+      "program": "/bin/bash"
+    }
+  },
+
+  // Kotlin extension (zed-extensions/zed-kotlin): install it manually from
+  // Zed's extension gallery — auto_install_extensions is not allowed in
+  // project config. On first use the extension downloads kotlin-language-server
+  // (its default LSP) inside the container; its launcher needs the JDK the
+  // image provides (JAVA_HOME is set).
+
+  // kotlin-language-server analysis settings: align the JVM target with the
+  // JDK 17 provided by the devcontainer image (ADR-0004 does not pin one).
+  "lsp": {
+    "kotlin-language-server": {
+      "settings": {
+        "compiler": {
+          "jvm": {
+            "target": "17"
+          }
+        }
+      }
+    }
+  }
+}
