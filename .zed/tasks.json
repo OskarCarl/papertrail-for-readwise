@@ -32,16 +32,20 @@
     "reveal": "always"
   },
   {
-    // Blocked until the Android module exists (android/gradlew is missing).
     "label": "build: assembleDebug",
     "command": "cd android && ./gradlew assembleDebug",
     "shell": { "program": "/bin/bash" },
     "reveal": "always"
   },
   {
-    // Blocked until a debug APK has been built (see "build: assembleDebug").
     "label": "install: app-debug.apk",
     "command": "cd android && adb install -r app/build/outputs/apk/debug/app-debug.apk",
+    "shell": { "program": "/bin/bash" },
+    "reveal": "always"
+  },
+  {
+    "label": "run: launch Papertrail",
+    "command": "adb shell monkey -p app.papertrail.reader 1",
     "shell": { "program": "/bin/bash" },
     "reveal": "always"
   }

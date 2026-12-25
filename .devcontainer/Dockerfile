@@ -42,13 +42,14 @@ RUN curl -fsSL -o /tmp/cmdline-tools.zip \
  && mv /tmp/cmdline-tools-unzip/cmdline-tools "${ANDROID_HOME}/cmdline-tools/latest" \
  && rm -rf /tmp/cmdline-tools.zip /tmp/cmdline-tools-unzip
 
-# Build-plane packages only (aligned with the current AGP baseline; revisit
-# when the Android module selects its compile SDK / AGP). Platform-tools
-# provides the adb CLIENT; the adb server stays on the host.
+# Build-plane packages only, aligned with the app module's selected
+# compileSdk 36 / AGP 9.0.1 (see android/app/build.gradle.kts); revisit when
+# the module changes them. Platform-tools provides the adb CLIENT; the adb
+# server stays on the host.
 # Package paths use the semicolon format; current cmdline-tools display the
 # slash format in listings but accept both.
 RUN sdkmanager --install \
-      "platforms;android-37.0" \
+      "platforms;android-36" \
       "build-tools;36.0.0" \
       "platform-tools"
 
@@ -61,6 +62,16 @@ RUN sdkmanager --install \
 RUN groupmod -n developer ubuntu \
  && usermod -l developer -d /home/developer -m ubuntu \
  && chown -R developer:developer "${ANDROID_HOME}"
+
+# Pre-create the Gradle home with developer ownership. devcontainer.json mounts
+# the named volume papertrail-gradle-cache over this path, and Docker
+# initializes an empty named volume from the image directory (preserving
+# ownership). Without this directory the volume starts root-owned and the
+# Gradle wrapper fails with "Could not create parent directory for lock file".
+# Volumes created before this fix need a one-time manual chown (see
+# DEVELOPMENT.md, "Devcontainer configuration").
+RUN mkdir -p /home/developer/.gradle \
+ && chown -R developer:developer /home/developer/.gradle
 
 # adb client wrapper: guarantees the container never starts its own adb server
 # and fails with an actionable host-setup message when the host bridge is down.

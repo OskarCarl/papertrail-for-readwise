@@ -6,7 +6,7 @@ Instructions for AI agents working on this project.
 
 **Papertrail** — a native Android app for reading Readwise Reader articles on e-ink devices (Boox). The app authenticates via OAuth 2.0, fetches articles from the Readwise Reader API v3, and presents them in an e-ink-optimized reading view.
 
-**Current phase:** Prototyping. A Python proof of concept in `poc/` demonstrates the API integration. The Android app has not been started yet.
+**Current phase:** Prototyping. A Python proof of concept in `poc/` demonstrates the API integration. The Android app module exists at `android/` (minimal Compose placeholder with the e-ink theme); feature implementation has not started.
 
 ## Repository Structure
 
@@ -19,8 +19,8 @@ papertrail/
 ├── .gitignore             # Excludes credentials
 ├── .github/
 │   └── pull_request_template.md  # PR template with mandatory checkboxes
-├── android/               # Android app resources (app code not yet started)
-│   └── app/src/main/res/  # Launcher icons, drawables, values
+├── android/               # Android app (Gradle module: Kotlin + Compose)
+│   └── app/src/main/      # Manifest, Kotlin sources, res (launcher icons, values)
 ├── assets/
 │   └── play-store/        # Play Store listing icon (512px)
 ├── docs/                  # GitHub Pages source + project docs
@@ -91,9 +91,18 @@ papertrail/
 
 ## Development
 
-### Android App (not yet set up)
+### Android App
 
-Commands will be added here once the Android project structure is created. See ADR-0004 for the planned tech stack (Kotlin, Jetpack Compose, Room, DataStore, Coroutines).
+The Gradle module lives in `android/` (Kotlin, Jetpack Compose; ADR-0004). The SDK resolves from `ANDROID_HOME` in each plane — do **not** create `android/local.properties` (the workspace is shared between host and devcontainer, so no single `sdk.dir` is valid in both).
+
+```bash
+cd android
+./gradlew assembleDebug                                        # build
+adb install -r app/build/outputs/apk/debug/app-debug.apk      # install
+adb shell monkey -p app.papertrail.reader 1                    # launch
+```
+
+In the devcontainer these steps are Zed tasks (`.zed/tasks.json`); see DEVELOPMENT.md for the host/devcontainer split. Debug builds sign with the checked-in keystore `android/app/debug.keystore` (ADR-0026), so APKs from any plane are update-compatible — never use that key for release builds.
 
 ### Git Commits
 

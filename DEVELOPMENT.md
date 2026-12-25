@@ -2,13 +2,11 @@
 
 ## Status and scope
 
-Papertrail is still in the prototyping phase. The Android Gradle module has not been created yet.
+Papertrail is still in the prototyping phase. The Android Gradle module exists at `android/` (Kotlin + Jetpack Compose, `compileSdk 36`, `minSdk 29`, `targetSdk 33`; see `android/app/build.gradle.kts`) and builds both in the devcontainer and locally.
 
 This guide describes the selected hybrid setup: reproducible Android builds in a devcontainer, with the emulator, physical devices, and adb server managed on the host.
 
 Contributors may use any operating system and editor. A devcontainer is optional: contributors who do not use one can install the same build tools locally. No editor-specific plugin is required by the project.
-
-> **Current repository limitation:** `android/gradlew` does not exist yet (the Android module has not been created), so container builds are blocked until then. The `.devcontainer/` configuration and the host-adb bridge described below are active and verified — see "Devcontainer configuration".
 
 ## Setup layout
 
@@ -29,7 +27,7 @@ Editor
 |---|---|---|
 | Container runtime and editor | Manual prerequisites | Connection method depends on the editor |
 | JDK and Android build SDK | Optional when building locally | Installed and pinned by the image |
-| Gradle | Wrapper comes with the future Android module | Builds use `android/gradlew`, never system Gradle |
+| Gradle | Wrapper checked in at `android/gradlew` | Builds use `android/gradlew`, never system Gradle |
 | Emulator and system images | Manual installation and AVD creation | Deliberately not installed |
 | Physical device/USB access | Manual device authorization | No USB passthrough |
 | adb server | Manual start; sole device authority | Client connects to the host server via the host-adb bridge |
@@ -184,17 +182,17 @@ Image contents (all pinned):
 
 - Base image `eclipse-temurin:17-jdk-noble`, pinned by multi-arch digest (JDK 17).
 - Android command-line tools `commandlinetools-linux-17093898`, pinned by SHA-256 (the download was verified against the publisher's SHA-1 in the official repository XML), installed at `$ANDROID_HOME/cmdline-tools/latest` — the physical layout `avdmanager` requires.
-- Build packages `platforms;android-37.0`, `build-tools;36.0.0`, and `platform-tools` (semicolon format; verify exact names with `sdkmanager --list` — there is no plain `android-37`, only `37.0`/`37.1`/`37.2`), aligned with the current AGP baseline. Revisit these if the Android module selects a different AGP/compile SDK. Current cmdline-tools accept licenses during install; no separate license step is needed.
+- Build packages `platforms;android-36`, `build-tools;36.0.0`, and `platform-tools` (semicolon format; current cmdline-tools display slash-format paths in listings but accept both), aligned with the app module's `compileSdk 36` / AGP 9.0.1. Revisit these if the module selects a different AGP/compile SDK. Current cmdline-tools accept licenses during install; no separate license step is needed.
 - `ANDROID_HOME` and `ANDROID_SDK_ROOT` both set to `/opt/android-sdk`.
 - A non-root user `developer` (UID 1000, renamed from the base image's `ubuntu` user). Runtimes that implement `updateRemoteUserUID` remap the UID to the host user automatically.
-- A persistent Gradle cache via the named volume `papertrail-gradle-cache` (mounted at the user's `~/.gradle` by `devcontainer.json`).
+- A persistent Gradle cache via the named volume `papertrail-gradle-cache` (mounted at the user's `~/.gradle` by `devcontainer.json`). The image pre-creates `/home/developer/.gradle` with developer ownership so Docker initializes new volumes with the correct owner. A volume created before that fix starts root-owned, and the wrapper then fails with `Could not create parent directory for lock file ...`; repair such a volume once with `docker exec -u root <container> chown -R developer:developer /home/developer/.gradle`.
 
 The configuration does **not**:
 
 - install the emulator or AVD system images;
 - pass through USB devices or run the container as privileged;
 - mount the container runtime's control socket into the container;
-- install or substitute a Gradle version (builds go through the Android module's checked-in wrapper once it exists);
+- install or substitute a Gradle version (builds go through the module's checked-in wrapper at `android/gradlew`);
 - start a second adb server when the host server is unreachable;
 - expose adb to all network interfaces; or
 - require a particular editor or debugger.
@@ -278,22 +276,24 @@ Run this **only after step 2**. Before the container has started, the bridge add
 adb devices -l
 ```
 
-After the Android module and its wrapper have been added:
+Build the debug APK:
 
 ```bash
 cd android
 ./gradlew assembleDebug
 ```
 
-At present the build step is blocked because `android/gradlew` does not exist. Creating the Android application module is separate from this tooling guide.
+> **No `android/local.properties`:** the workspace is shared between host and container, so a machine-specific `local.properties` (written by Android Studio or `android create`) cannot hold a valid `sdk.dir` for both. Builds resolve the SDK from `ANDROID_HOME`/`ANDROID_SDK_ROOT` in each plane (host: the SDK from step 2; container: `/opt/android-sdk`). If the file exists, delete it — a stale `sdk.dir` makes container builds warn or fail. Local (non-container) builds additionally need the module's compile platform and build tools in the host SDK, for example `sdkmanager --install "platforms;android-36" "build-tools;36.0.0"`.
 
-Zed users: `.zed/tasks.json` defines project tasks for the container-side steps above (task spinner: `adb: list devices`, `adb: logcat`, `adb: shell`, `adb: screenshot`, `build: assembleDebug`, `install: app-debug.apk`), and `.zed/settings.json` pins the integrated terminal shell to bash, which is what the devcontainer image provides. The Kotlin extension (zed-extensions/zed-kotlin) must be installed manually from Zed's extension gallery (`auto_install_extensions` is not allowed in project config); `.zed/settings.json` sets kotlin-language-server's JVM target to 17, matching the container JDK, and the extension downloads its language server inside the container on first use. The tasks assume a single attached device; with several, run adb manually with `-s SERIAL`.
+Debug builds sign with the checked-in `android/app/debug.keystore` (ADR-0026), so APKs built on any plane are update-compatible and `adb install -r` works across host and container.
 
-Contributors building locally can run the same wrapper command with their local JDK and Android build SDK. Steps 2–3 are devcontainer-only; local builds skip them and run adb directly on the host.
+Zed users: `.zed/tasks.json` defines project tasks for the container-side steps above (task spinner: `adb: list devices`, `adb: logcat`, `adb: shell`, `adb: screenshot`, `build: assembleDebug`, `install: app-debug.apk`, `run: launch Papertrail`), and `.zed/settings.json` pins the integrated terminal shell to bash, which is what the devcontainer image provides. The Kotlin extension (zed-extensions/zed-kotlin) must be installed manually from Zed's extension gallery (`auto_install_extensions` is not allowed in project config); `.zed/settings.json` sets kotlin-language-server's JVM target to 17, matching the container JDK, and the extension downloads its language server inside the container on first use. The tasks assume a single attached device; with several, run adb manually with `-s SERIAL`.
+
+Contributors building locally can run the same wrapper command with their local JDK and Android build SDK (compile platform and build tools installed, and `ANDROID_HOME` set per step 2). Steps 2–3 are devcontainer-only; local builds skip them and run adb directly on the host.
 
 ### Install and debug with adb
 
-The exact APK path depends on the future module configuration. A typical debug APK path will be:
+The debug APK path for the current module configuration:
 
 ```text
 android/app/build/outputs/apk/debug/app-debug.apk
