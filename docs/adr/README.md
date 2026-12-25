@@ -50,6 +50,7 @@ ADRs are ordered so that later ADRs reference earlier ones. ADR-0001 is a pure o
 | [0005](0005-no-google-play-services.md) | No Dependency on Google Play Services | accepted |
 | [0006](0006-no-analytics-email-feedback.md) | No Analytics — User-Initiated Email Feedback Only | accepted |
 | [0007](0007-maintenance-philosophy.md) | Maintenance Philosophy | accepted |
+| [0029](0029-hand-rolled-oauth-pkce-client.md) | Hand-Rolled OAuth 2.0 + PKCE Client (No AppAuth Dependency) | accepted |
 
 ### Platform & Architecture
 
