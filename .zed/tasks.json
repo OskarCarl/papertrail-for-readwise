@@ -33,13 +33,13 @@
   },
   {
     "label": "build: assembleDebug",
-    "command": "cd android && ./gradlew assembleDebug",
+    "command": "./gradlew assembleDebug",
     "shell": { "program": "/bin/bash" },
     "reveal": "always"
   },
   {
     "label": "install: app-debug.apk",
-    "command": "cd android && adb install -r app/build/outputs/apk/debug/app-debug.apk",
+    "command": "adb install -r app/build/outputs/apk/debug/app-debug.apk",
     "shell": { "program": "/bin/bash" },
     "reveal": "always"
   },

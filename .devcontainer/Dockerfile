@@ -43,7 +43,7 @@ RUN curl -fsSL -o /tmp/cmdline-tools.zip \
  && rm -rf /tmp/cmdline-tools.zip /tmp/cmdline-tools-unzip
 
 # Build-plane packages only, aligned with the app module's selected
-# compileSdk 36 / AGP 9.0.1 (see android/app/build.gradle.kts); revisit when
+# compileSdk 36 / AGP 9.0.1 (see app/build.gradle.kts); revisit when
 # the module changes them. Platform-tools provides the adb CLIENT; the adb
 # server stays on the host.
 # Package paths use the semicolon format; current cmdline-tools display the

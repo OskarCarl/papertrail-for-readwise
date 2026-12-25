@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-25
+- **Amended by:** ADR-0028 (keystore location only: `android/app/debug.keystore` → `app/debug.keystore`)
 
 ## Context
 

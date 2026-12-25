@@ -14,10 +14,10 @@
   // allowed in project config).
   //
   // Use JetBrains' official kotlin-lsp, which imports the Gradle build
-  // (including the Android Gradle plugin) and resolves androidx/Compose
-  // references. Disable the community kotlin-language-server (fwcd): it
-  // cannot resolve Android/Gradle classpaths and flags every dependency
-  // as unresolved.
+  // (including the Android Gradle plugin) from the repository root and
+  // resolves androidx/Compose references. Disable the community
+  // kotlin-language-server (fwcd): it cannot resolve Android/Gradle
+  // classpaths and flags every dependency as unresolved.
   //
   // This overrides any global settings.json that selects
   // "kotlin-language-server" for Kotlin. On first use the extension

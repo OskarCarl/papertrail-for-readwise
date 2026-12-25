@@ -6,7 +6,7 @@ Instructions for AI agents working on this project.
 
 **Papertrail** — a native Android app for reading Readwise Reader articles on e-ink devices (Boox). The app authenticates via OAuth 2.0, fetches articles from the Readwise Reader API v3, and presents them in an e-ink-optimized reading view.
 
-**Current phase:** Prototyping. A Python proof of concept in `poc/` demonstrates the API integration. The Android app module exists at `android/` (minimal Compose placeholder with the e-ink theme); feature implementation has not started.
+**Current phase:** Prototyping. A Python proof of concept in `poc/` demonstrates the API integration. The Android app module exists at `app/` (minimal Compose placeholder with the e-ink theme), with the Gradle build root at the repository root (ADR-0028); feature implementation has not started.
 
 ## Repository Structure
 
@@ -19,8 +19,13 @@ papertrail/
 ├── .gitignore             # Excludes credentials
 ├── .github/
 │   └── pull_request_template.md  # PR template with mandatory checkboxes
-├── android/               # Android app (Gradle module: Kotlin + Compose)
-│   └── app/src/main/      # Manifest, Kotlin sources, res (launcher icons, values)
+├── settings.gradle.kts     # Gradle build root (ADR-0028)
+├── build.gradle.kts        # Top-level Gradle plugins
+├── gradle.properties       # Gradle JVM/build settings
+├── gradlew, gradlew.bat    # Gradle wrapper (builds use this, never system Gradle)
+├── gradle/                 # Wrapper jar + version catalog (libs.versions.toml)
+├── app/                    # Android app module (Kotlin + Compose)
+│   └── src/main/           # Manifest, Kotlin sources, res (launcher icons, values)
 ├── assets/
 │   └── play-store/        # Play Store listing icon (512px)
 ├── docs/                  # GitHub Pages source + project docs
@@ -93,16 +98,15 @@ papertrail/
 
 ### Android App
 
-The Gradle module lives in `android/` (Kotlin, Jetpack Compose; ADR-0004). The SDK resolves from `ANDROID_HOME` in each plane — do **not** create `android/local.properties` (the workspace is shared between host and devcontainer, so no single `sdk.dir` is valid in both).
+The Gradle build root is the repository root; the app module lives in `app/` (Kotlin, Jetpack Compose; ADR-0004, ADR-0028). The SDK resolves from `ANDROID_HOME` in each plane — do **not** create `local.properties` (the workspace is shared between host and devcontainer, so no single `sdk.dir` is valid in both).
 
 ```bash
-cd android
 ./gradlew assembleDebug                                        # build
 adb install -r app/build/outputs/apk/debug/app-debug.apk      # install
 adb shell am start -n app.papertrail.reader/.MainActivity   # launch
 ```
 
-In the devcontainer these steps are Zed tasks (`.zed/tasks.json`); see DEVELOPMENT.md for the host/devcontainer split. Debug builds sign with the checked-in keystore `android/app/debug.keystore` (ADR-0026), so APKs from any plane are update-compatible — never use that key for release builds.
+In the devcontainer these steps are Zed tasks (`.zed/tasks.json`); see DEVELOPMENT.md for the host/devcontainer split. Debug builds sign with the checked-in keystore `app/debug.keystore` (ADR-0026), so APKs from any plane are update-compatible — never use that key for release builds.
 
 ### Git Commits
 

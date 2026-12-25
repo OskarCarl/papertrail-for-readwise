@@ -16,7 +16,7 @@ A native Android app for reading [Readwise Reader](https://readwise.io/read) art
 
 This project is in the **prototyping phase**. A Python proof of concept in [`poc/`](poc/) demonstrates the core API integration (OAuth login, article fetching, content retrieval). It serves as a reference for the upcoming Kotlin implementation.
 
-The Android app module exists at [`android/`](android/) — a minimal Jetpack Compose placeholder with the e-ink theme (ADR-0012) and a checked-in debug keystore (ADR-0026). Feature implementation (OAuth, article list, reader view) has not started; see [docs/adr/](docs/adr/) for the architectural decisions that guide it.
+The Android app module exists at [`app/`](app/) with the Gradle build root at the repository root (ADR-0028) — a minimal Jetpack Compose placeholder with the e-ink theme (ADR-0012) and a checked-in debug keystore (ADR-0026). Feature implementation (OAuth, article list, reader view) has not started; see [docs/adr/](docs/adr/) for the architectural decisions that guide it.
 
 ## Documentation
 
@@ -67,7 +67,7 @@ The Papertrail icon is pure black on pure white — designed for e-ink displays.
 | Asset | Location |
 |---|---|
 | SVG master | [`docs/logo/logo.svg`](docs/logo/logo.svg) |
-| Android launcher icons | [`android/app/src/main/res/`](android/app/src/main/res/) |
+| Android launcher icons | [`app/src/main/res/`](app/src/main/res/) |
 | Play Store icon (512px) | [`assets/play-store/icon-512.png`](assets/play-store/icon-512.png) |
 | Web favicons & manifest | [`docs/`](docs/) (for GitHub Pages) |
 

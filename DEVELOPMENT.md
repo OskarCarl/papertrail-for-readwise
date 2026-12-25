@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-Papertrail is still in the prototyping phase. The Android Gradle module exists at `android/` (Kotlin + Jetpack Compose, `compileSdk 36`, `minSdk 29`, `targetSdk 35`; see `android/app/build.gradle.kts`) and builds both in the devcontainer and locally.
+Papertrail is still in the prototyping phase. The Android Gradle module exists at `app/` with the Gradle build root at the repository root (ADR-0028; Kotlin + Jetpack Compose, `compileSdk 36`, `minSdk 29`, `targetSdk 35`; see `app/build.gradle.kts`) and builds both in the devcontainer and locally.
 
 This guide describes the selected hybrid setup: reproducible Android builds in a devcontainer, with the emulator, physical devices, and adb server managed on the host.
 
@@ -27,7 +27,7 @@ Editor
 |---|---|---|
 | Container runtime and editor | Manual prerequisites | Connection method depends on the editor |
 | JDK and Android build SDK | Optional when building locally | Installed and pinned by the image |
-| Gradle | Wrapper checked in at `android/gradlew` | Builds use `android/gradlew`, never system Gradle |
+| Gradle | Wrapper checked in at `gradlew` (repository root) | Builds use `gradlew`, never system Gradle |
 | Emulator and system images | Manual installation and AVD creation | Deliberately not installed |
 | Physical device/USB access | Manual device authorization | No USB passthrough |
 | adb server | Manual start; sole device authority | Client connects to the host server via the host-adb bridge |
@@ -192,7 +192,7 @@ The configuration does **not**:
 - install the emulator or AVD system images;
 - pass through USB devices or run the container as privileged;
 - mount the container runtime's control socket into the container;
-- install or substitute a Gradle version (builds go through the module's checked-in wrapper at `android/gradlew`);
+- install or substitute a Gradle version (builds go through the checked-in wrapper at `gradlew`);
 - start a second adb server when the host server is unreachable;
 - expose adb to all network interfaces; or
 - require a particular editor or debugger.
@@ -279,15 +279,14 @@ adb devices -l
 Build the debug APK:
 
 ```bash
-cd android
 ./gradlew assembleDebug
 ```
 
-> **No `android/local.properties`:** the workspace is shared between host and container, so a machine-specific `local.properties` (written by Android Studio or `android create`) cannot hold a valid `sdk.dir` for both. Builds resolve the SDK from `ANDROID_HOME`/`ANDROID_SDK_ROOT` in each plane (host: the SDK from step 2; container: `/opt/android-sdk`). If the file exists, delete it — a stale `sdk.dir` makes container builds warn or fail. Local (non-container) builds additionally need the module's compile platform and build tools in the host SDK, for example `sdkmanager --install "platforms;android-36" "build-tools;36.0.0"`.
+> **No `local.properties`:** the workspace is shared between host and container, so a machine-specific `local.properties` (written by Android Studio or `android create`) cannot hold a valid `sdk.dir` for both. Builds resolve the SDK from `ANDROID_HOME`/`ANDROID_SDK_ROOT` in each plane (host: the SDK from step 2; container: `/opt/android-sdk`). If the file exists, delete it — a stale `sdk.dir` makes container builds warn or fail. Local (non-container) builds additionally need the module's compile platform and build tools in the host SDK, for example `sdkmanager --install "platforms;android-36" "build-tools;36.0.0"`.
 
-Debug builds sign with the checked-in `android/app/debug.keystore` (ADR-0026), so APKs built on any plane are update-compatible and `adb install -r` works across host and container.
+Debug builds sign with the checked-in `app/debug.keystore` (ADR-0026), so APKs built on any plane are update-compatible and `adb install -r` works across host and container.
 
-Zed users: `.zed/tasks.json` defines project tasks for the container-side steps above (task spinner: `adb: list devices`, `adb: logcat`, `adb: shell`, `adb: screenshot`, `build: assembleDebug`, `install: app-debug.apk`, `run: launch Papertrail`), and `.zed/settings.json` pins the integrated terminal shell to bash, which is what the devcontainer image provides. The Kotlin extension (zed-extensions/zed-kotlin) must be installed manually from Zed's extension gallery (`auto_install_extensions` is not allowed in project config); `.zed/settings.json` sets kotlin-language-server's JVM target to 17, matching the container JDK, and the extension downloads its language server inside the container on first use. The tasks assume a single attached device; with several, run adb manually with `-s SERIAL`.
+Zed users: `.zed/tasks.json` defines project tasks for the container-side steps above (task spinner: `adb: list devices`, `adb: logcat`, `adb: shell`, `adb: screenshot`, `build: assembleDebug`, `install: app-debug.apk`, `run: launch Papertrail`), and `.zed/settings.json` pins the integrated terminal shell to bash, which is what the devcontainer image provides. The Kotlin extension (zed-extensions/kotlin) must be installed manually from Zed's extension gallery (`auto_install_extensions` is not allowed in project config); `.zed/settings.json` selects JetBrains' official kotlin-lsp (which imports the Gradle build from the repository root) and disables the community kotlin-language-server, which cannot resolve Android/Gradle classpaths. The extension downloads the language server inside the container on first use. The tasks assume a single attached device; with several, run adb manually with `-s SERIAL`.
 
 Contributors building locally can run the same wrapper command with their local JDK and Android build SDK (compile platform and build tools installed, and `ANDROID_HOME` set per step 2). Steps 2–3 are devcontainer-only; local builds skip them and run adb directly on the host.
 
@@ -296,14 +295,14 @@ Contributors building locally can run the same wrapper command with their local 
 The debug APK path for the current module configuration:
 
 ```text
-android/app/build/outputs/apk/debug/app-debug.apk
+app/build/outputs/apk/debug/app-debug.apk
 ```
 
 From the repository root, either in the container with a working host-adb bridge or directly on the host:
 
 ```bash
 adb devices -l
-adb -s SERIAL install -r android/app/build/outputs/apk/debug/app-debug.apk
+adb -s SERIAL install -r app/build/outputs/apk/debug/app-debug.apk
 adb -s SERIAL logcat
 ```
 
@@ -336,7 +335,7 @@ The Android CLI offers optional conveniences on top of adb — `android install`
 | `avdmanager`: "Package path is not valid" / "Valid system image paths are: null" | `avdmanager` derives the SDK root from its own binary location and ignores `ANDROID_HOME`; ensure cmdline-tools physically lives in `$ANDROID_HOME/cmdline-tools/latest` (step 2), the image is installed in that SDK (step 3), and the package path uses the semicolon format. |
 | `android sdk` commands crash with `AccessDeniedException` | The SDK directory is not user-writable (the CLI locks a file inside it). Move `ANDROID_HOME`/`ANDROID_SDK_ROOT` to a user-writable location. |
 | Gradle cannot find the SDK | Confirm that `ANDROID_HOME`/`ANDROID_SDK_ROOT` are correct and install the module's requested compile SDK in the build environment. |
-| `android/gradlew` is missing | The Android module has not been created yet; this is expected in the current repository. |
+| `gradlew` is missing | The Gradle wrapper files were not checked out; restore them from the repository. |
 | Container changes do not appear | Manually rebuild/recreate and reopen the devcontainer if the editor did not do so automatically (Zed never does this automatically). |
 
 ## Project constraints to preserve
@@ -345,7 +344,7 @@ The Android CLI offers optional conveniences on top of adb — `android install`
 - No Google Play Services or proprietary Google libraries per ADR-0005.
 - Minimum SDK API 29 (ADR-0008); target SDK 35, matching the Boox Go 10.3's Android 15 runtime (ADR-0027); emulator runtime API 33.
 - Use an AOSP emulator image without Play Services.
-- Keep `local.properties`, SDK paths, AVD data, adb keys, release signing material, and `poc/.papertrail.json` out of git. Exception: the debug keystore `android/app/debug.keystore` is intentionally committed (ADR-0026) — debug builds only, never release signing.
+- Keep `local.properties`, SDK paths, AVD data, adb keys, release signing material, and `poc/.papertrail.json` out of git. Exception: the debug keystore `app/debug.keystore` is intentionally committed (ADR-0026) — debug builds only, never release signing.
 - Keep debug logs anonymized: no tokens, personal data, article content, or device identifiers per ADR-0006.
 
 ## References
