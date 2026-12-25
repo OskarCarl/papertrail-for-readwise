@@ -16,6 +16,8 @@ Each ADR follows the format popularized by Michael Nygard:
 
 New ADRs are created with status **proposed**. An ADR must only be changed to **accepted** when a **maintainer** explicitly approves it. Do not mark an ADR as accepted on your own initiative — even if the decision seems uncontroversial or well-researched. Maintainers review and accept ADRs.
 
+**Agent workflow:** before committing a new or revised ADR, ask the maintainer whether it should be committed as `accepted` or stay `proposed` — never commit an ADR, or rewrite a commit to change its status afterwards, without asking first. If the maintainer accepts, set `accepted` in the same commit everywhere the status appears: the ADR's status line, the index table, and any `Amended by` / `Superseded by` reference headers (dropping the `(proposed)` marker). If it stays `proposed`, keep the `(proposed)` markers on references.
+
 The current maintainers are listed in [MAINTAINERS.md](../../MAINTAINERS.md). Additional maintainers are appointed by the existing maintainers and added there; appointed maintainers have the same acceptance authority as the project owner.
 
 ## Immutability
