@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-Papertrail is still in the prototyping phase. The Android Gradle module exists at `android/` (Kotlin + Jetpack Compose, `compileSdk 36`, `minSdk 29`, `targetSdk 33`; see `android/app/build.gradle.kts`) and builds both in the devcontainer and locally.
+Papertrail is still in the prototyping phase. The Android Gradle module exists at `android/` (Kotlin + Jetpack Compose, `compileSdk 36`, `minSdk 29`, `targetSdk 35`; see `android/app/build.gradle.kts`) and builds both in the devcontainer and locally.
 
 This guide describes the selected hybrid setup: reproducible Android builds in a devcontainer, with the emulator, physical devices, and adb server managed on the host.
 
@@ -343,9 +343,9 @@ The Android CLI offers optional conveniences on top of adb — `android install`
 
 - Native Kotlin/Jetpack Compose per ADR-0004.
 - No Google Play Services or proprietary Google libraries per ADR-0005.
-- Minimum SDK API 29; primary hardware/emulator runtime API 33 per ADR-0008.
+- Minimum SDK API 29 (ADR-0008); target SDK 35, matching the Boox Go 10.3's Android 15 runtime (ADR-0027); emulator runtime API 33.
 - Use an AOSP emulator image without Play Services.
-- Keep `local.properties`, SDK paths, AVD data, adb keys, signing material, and `poc/.papertrail.json` out of git.
+- Keep `local.properties`, SDK paths, AVD data, adb keys, release signing material, and `poc/.papertrail.json` out of git. Exception: the debug keystore `android/app/debug.keystore` is intentionally committed (ADR-0026) — debug builds only, never release signing.
 - Keep debug logs anonymized: no tokens, personal data, article content, or device identifiers per ADR-0006.
 
 ## References

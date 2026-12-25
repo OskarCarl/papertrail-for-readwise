@@ -9,7 +9,7 @@ android {
   defaultConfig {
     applicationId = "app.papertrail.reader"
     minSdk = 29
-    targetSdk = 33
+    targetSdk = 35
     versionCode = 1
     versionName = "1.0"
   }

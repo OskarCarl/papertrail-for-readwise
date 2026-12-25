@@ -45,7 +45,7 @@
   },
   {
     "label": "run: launch Papertrail",
-    "command": "adb shell monkey -p app.papertrail.reader 1",
+    "command": "adb shell am start -n app.papertrail.reader/.MainActivity",
     "shell": { "program": "/bin/bash" },
     "reveal": "always"
   }

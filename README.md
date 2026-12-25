@@ -16,7 +16,7 @@ A native Android app for reading [Readwise Reader](https://readwise.io/read) art
 
 This project is in the **prototyping phase**. A Python proof of concept in [`poc/`](poc/) demonstrates the core API integration (OAuth login, article fetching, content retrieval). It serves as a reference for the upcoming Kotlin implementation.
 
-The Android app has not been started yet. See [docs/adr/](docs/adr/) for the architectural decisions that will guide implementation.
+The Android app module exists at [`android/`](android/) — a minimal Jetpack Compose placeholder with the e-ink theme (ADR-0012) and a checked-in debug keystore (ADR-0026). Feature implementation (OAuth, article list, reader view) has not started; see [docs/adr/](docs/adr/) for the architectural decisions that guide it.
 
 ## Documentation
 
@@ -48,7 +48,7 @@ Contributions are welcome. Please read the [AI Policy](AI_POLICY.md) before subm
 
 ## Testing
 
-This app is tested in the **Android emulator** and on a physical **Boox Go 10.3 Gen2** (Android 13). Other e-ink devices are not available for testing.
+This app is tested in the **Android emulator** (API 33) and on a physical **Boox Go 10.3 Gen2** (Android 15, API 35). Other e-ink devices are not available for testing.
 
 **Found an issue on a different device?** Please provide an expressive bug report — I can't reproduce problems on hardware I don't have. Include:
 

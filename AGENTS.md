@@ -99,7 +99,7 @@ The Gradle module lives in `android/` (Kotlin, Jetpack Compose; ADR-0004). The S
 cd android
 ./gradlew assembleDebug                                        # build
 adb install -r app/build/outputs/apk/debug/app-debug.apk      # install
-adb shell monkey -p app.papertrail.reader 1                    # launch
+adb shell am start -n app.papertrail.reader/.MainActivity   # launch
 ```
 
 In the devcontainer these steps are Zed tasks (`.zed/tasks.json`); see DEVELOPMENT.md for the host/devcontainer split. Debug builds sign with the checked-in keystore `android/app/debug.keystore` (ADR-0026), so APKs from any plane are update-compatible — never use that key for release builds.

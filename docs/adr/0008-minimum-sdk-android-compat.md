@@ -3,6 +3,7 @@
 - **Status:** accepted
 - **Date:** 2026-12-22
 - **Related:** ADR-0004 (Native Android), ADR-0012 (E-ink Reading), ADR-0013 (Image Processing)
+- **Amended by:** ADR-0027
 
 ## Context
 
