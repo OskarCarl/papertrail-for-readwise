@@ -9,23 +9,24 @@
     }
   },
 
-  // Kotlin extension (zed-extensions/zed-kotlin): install it manually from
-  // Zed's extension gallery — auto_install_extensions is not allowed in
-  // project config. On first use the extension downloads kotlin-language-server
-  // (its default LSP) inside the container; its launcher needs the JDK the
-  // image provides (JAVA_HOME is set).
-
-  // kotlin-language-server analysis settings: align the JVM target with the
-  // JDK 17 provided by the devcontainer image (ADR-0004 does not pin one).
-  "lsp": {
-    "kotlin-language-server": {
-      "settings": {
-        "compiler": {
-          "jvm": {
-            "target": "17"
-          }
-        }
-      }
+  // Kotlin language support (extension: zed-extensions/kotlin, installed
+  // manually from Zed's extension gallery — auto_install_extensions is not
+  // allowed in project config).
+  //
+  // Use JetBrains' official kotlin-lsp, which imports the Gradle build
+  // (including the Android Gradle plugin) and resolves androidx/Compose
+  // references. Disable the community kotlin-language-server (fwcd): it
+  // cannot resolve Android/Gradle classpaths and flags every dependency
+  // as unresolved.
+  //
+  // This overrides any global settings.json that selects
+  // "kotlin-language-server" for Kotlin. On first use the extension
+  // downloads kotlin-lsp inside the devcontainer (large download) and the
+  // server then imports the Gradle project — the first start can take
+  // several minutes. It needs the JDK the image provides (JAVA_HOME is set).
+  "languages": {
+    "Kotlin": {
+      "language_servers": ["kotlin-lsp", "!kotlin-language-server"]
     }
   }
 }
