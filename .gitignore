@@ -1,6 +1,9 @@
 # Credentials — never commit
 poc/.papertrail.json
 
+# Exception: android/app/debug.keystore is intentionally committed (ADR-0026) —
+# well-known Android debug credentials, debug builds only, never for release.
+
 # Python
 __pycache__/
 *.pyc

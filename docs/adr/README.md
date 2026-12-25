@@ -58,6 +58,7 @@ ADRs are ordered so that later ADRs reference earlier ones. ADR-0001 is a pure o
 | [0010](0010-offline-first-local-caching.md) | Offline-First with Local Caching | accepted |
 | [0011](0011-rate-limit-handling.md) | Rate Limit Handling Strategy | accepted |
 | [0022](0022-per-category-pre-fetch-switches.md) | Per-Category Pre-fetch Switches (Including Later) | accepted |
+| [0026](0026-checked-in-debug-keystore.md) | Checked-In Debug Keystore for Signature-Compatible Dev Builds | accepted |
 
 ### Reading Experience
 
