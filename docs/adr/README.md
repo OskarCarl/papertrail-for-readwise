@@ -64,6 +64,7 @@ ADRs are ordered so that later ADRs reference earlier ones. ADR-0001 is a pure o
 | [0026](0026-checked-in-debug-keystore.md) | Checked-In Debug Keystore for Signature-Compatible Dev Builds | accepted |
 | [0027](0027-target-sdk-35-android-15-device.md) | Target SDK 35 — Boox Go 10.3 Gen2 Runs Android 15 | accepted |
 | [0028](0028-gradle-build-root-at-repository-root.md) | Gradle Build Root at Repository Root | accepted |
+| [0030](0030-ktor-http-client-and-navigation-3.md) | Ktor HTTP Client and Navigation 3 for Screen Navigation | accepted |
 
 ### Reading Experience
 
