@@ -1,0 +1,43 @@
+package app.papertrail.reader.auth
+
+import app.papertrail.reader.auth.model.AuthState
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * Stable authentication interface (ADR-0029): the hand-rolled OAuth
+ * implementation can be swapped (e.g. to AppAuth) without touching feature code.
+ */
+interface AuthRepository {
+
+  val state: StateFlow<AuthState>
+
+  /** Loads any stored session into [state]. Call once at app start. */
+  suspend fun restoreSession()
+
+  /**
+   * Runs discovery + dynamic client registration (first time only) and builds
+   * the authorization URL to open in a Custom Tab. Returns null on failure —
+   * [state] is then [AuthState.Error] with a user-readable message.
+   */
+  suspend fun beginLogin(): String?
+
+  /**
+   * Handles the redirect to app.papertrail.reader://callback: validates the
+   * state parameter, exchanges the authorization code, and stores the tokens.
+   * Updates [state] to [AuthState.LoggedIn] or [AuthState.Error].
+   */
+  suspend fun completeLogin(callbackUri: String)
+
+  /**
+   * Returns a valid access token, refreshing it first if expired or about to
+   * expire. Returns null when there is no session. Throws on network/refresh
+   * failure so the API layer can apply its own retry policy (ADR-0011).
+   */
+  suspend fun accessToken(): String?
+
+  /**
+   * Deletes local tokens (ADR-0025). Server-side revocation is best-effort
+   * and not yet implemented.
+   */
+  suspend fun logout()
+}

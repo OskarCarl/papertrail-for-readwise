@@ -1,3 +1,8 @@
 <resources>
     <string name="app_name">Papertrail</string>
+    <string name="app_tagline">E-ink reader for Readwise Reader</string>
+    <string name="sign_in_with_readwise">Sign in with Readwise</string>
+    <string name="opening_browser">Opening browser…</string>
+    <string name="checking_session">Checking session…</string>
+    <string name="log_out">Log out</string>
 </resources>
