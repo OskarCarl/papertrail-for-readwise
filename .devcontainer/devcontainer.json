@@ -11,6 +11,7 @@
     "ADB_SERVER_SOCKET": "tcp:host.docker.internal:5037"
   },
   "remoteUser": "developer",
+  "postCreateCommand": ["pre-commit", "install", "--overwrite"],
   "mounts": [
     "source=papertrail-gradle-cache,target=/home/developer/.gradle,type=volume"
   ]

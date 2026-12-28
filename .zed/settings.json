@@ -26,7 +26,23 @@
   // several minutes. It needs the JDK the image provides (JAVA_HOME is set).
   "languages": {
     "Kotlin": {
-      "language_servers": ["kotlin-lsp", "!kotlin-language-server"]
+      "language_servers": ["kotlin-lsp", "!kotlin-language-server"],
+      // Use the devcontainer's pinned ktlint CLI instead of kotlin-lsp's
+      // formatter. stdin-path preserves .editorconfig and filename rules;
+      // log-level=none keeps log messages out of the formatted stdout.
+      "formatter": {
+        "external": {
+          "command": "ktlint",
+          "arguments": [
+            "--stdin",
+            "--format",
+            "--stdin-path",
+            "{buffer_path}",
+            "--log-level=none"
+          ]
+        }
+      },
+      "format_on_save": "on"
     }
   }
 }

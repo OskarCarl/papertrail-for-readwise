@@ -29,8 +29,30 @@ RUN apt-get update \
       curl \
       git \
       procps \
+      python3 \
       unzip \
  && rm -rf /var/lib/apt/lists/*
+
+# Ktlint CLI used directly by Zed and the pre-commit hook. Keep this version in
+# sync with gradle/libs.versions.toml. The SHA-256 is published with the release.
+ARG KTLINT_VERSION=2.0.0
+ARG KTLINT_SHA256=863fb449dff3d682a28eef9d00efec86e7da80228a413a11d235eda7472478e5
+RUN curl -fsSL -o /tmp/ktlint \
+      "https://github.com/ktlint/ktlint/releases/download/${KTLINT_VERSION}/ktlint" \
+ && echo "${KTLINT_SHA256}  /tmp/ktlint" | sha256sum -c - \
+ && install -m 0755 /tmp/ktlint /usr/local/bin/ktlint \
+ && rm /tmp/ktlint \
+ && ktlint --version
+
+# Zero-dependency pre-commit zipapp used to install and run the Git hook.
+ARG PRE_COMMIT_VERSION=4.7.0
+ARG PRE_COMMIT_SHA256=393488513aed286d7a5a978a1fe79b2f5a8802927242a2d241ff10c1a8e8c885
+RUN curl -fsSL -o /tmp/pre-commit.pyz \
+      "https://github.com/pre-commit/pre-commit/releases/download/v${PRE_COMMIT_VERSION}/pre-commit-${PRE_COMMIT_VERSION}.pyz" \
+ && echo "${PRE_COMMIT_SHA256}  /tmp/pre-commit.pyz" | sha256sum -c - \
+ && install -m 0755 /tmp/pre-commit.pyz /usr/local/bin/pre-commit \
+ && rm /tmp/pre-commit.pyz \
+ && pre-commit --version
 
 # Command-line tools must physically live at cmdline-tools/latest inside the
 # SDK: avdmanager derives the SDK root from its own binary location.

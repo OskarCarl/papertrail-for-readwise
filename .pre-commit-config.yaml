@@ -1,0 +1,12 @@
+minimum_pre_commit_version: 4.7.0
+repos:
+  - repo: local
+    hooks:
+      - id: ktlint
+        name: ktlint
+        entry: ktlint --
+        language: unsupported
+        files: '\.kts?$'
+        types: [file]
+        pass_filenames: true
+        require_serial: true

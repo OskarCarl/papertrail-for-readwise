@@ -174,7 +174,7 @@ The devcontainer automates only the build/environment plane:
 | File | Role |
 |---|---|
 | `.devcontainer/Dockerfile` | Image: pinned JDK 17, pinned Android command-line tools, build SDK packages, non-root user |
-| `.devcontainer/devcontainer.json` | Runtime wiring: host-adb bridge address, Gradle cache volume, remote user |
+| `.devcontainer/devcontainer.json` | Runtime wiring: host-adb bridge address, Gradle cache volume, remote user, ktlint pre-commit hook installation |
 | `.devcontainer/adb` | adb client wrapper, installed in the image at `/usr/local/bin/adb` |
 | `scripts/host-adb-bridge.sh` | **Host-side** helper that forwards the host adb server to the container network |
 
@@ -183,6 +183,8 @@ Image contents (all pinned):
 - Base image `eclipse-temurin:17-jdk-noble`, pinned by multi-arch digest (JDK 17).
 - Android command-line tools `commandlinetools-linux-17093898`, pinned by SHA-256 (the download was verified against the publisher's SHA-1 in the official repository XML), installed at `$ANDROID_HOME/cmdline-tools/latest` — the physical layout `avdmanager` requires.
 - Build packages `platforms;android-36`, `build-tools;36.0.0`, and `platform-tools` (semicolon format; current cmdline-tools display slash-format paths in listings but accept both), aligned with the app module's `compileSdk 36` / AGP 9.0.1. Revisit these if the module selects a different AGP/compile SDK. Current cmdline-tools accept licenses during install; no separate license step is needed.
+- Ktlint CLI 2.0.0 at `/usr/local/bin/ktlint`, pinned by SHA-256 and kept in sync with `gradle/libs.versions.toml`. Zed and the pre-commit hook use this binary directly.
+- pre-commit 4.7.0 at `/usr/local/bin/pre-commit`, using the zero-dependency zipapp pinned by SHA-256. It installs and runs the Git hook.
 - `ANDROID_HOME` and `ANDROID_SDK_ROOT` both set to `/opt/android-sdk`.
 - A non-root user `developer` (UID 1000, renamed from the base image's `ubuntu` user). Runtimes that implement `updateRemoteUserUID` remap the UID to the host user automatically.
 - A persistent Gradle cache via the named volume `papertrail-gradle-cache` (mounted at the user's `~/.gradle` by `devcontainer.json`). The image pre-creates `/home/developer/.gradle` with developer ownership so Docker initializes new volumes with the correct owner. A volume created before that fix starts root-owned, and the wrapper then fails with `Could not create parent directory for lock file ...`; repair such a volume once with `docker exec -u root <container> chown -R developer:developer /home/developer/.gradle`.
@@ -286,9 +288,30 @@ Build the debug APK:
 
 Debug builds sign with the checked-in `app/debug.keystore` (ADR-0026), so APKs built on any plane are update-compatible and `adb install -r` works across host and container.
 
-Zed users: `.zed/tasks.json` defines project tasks for the container-side steps above (task spinner: `adb: list devices`, `adb: logcat`, `adb: shell`, `adb: screenshot`, `build: assembleDebug`, `install: app-debug.apk`, `run: launch Papertrail`), and `.zed/settings.json` pins the integrated terminal shell to bash, which is what the devcontainer image provides. The Kotlin extension (zed-extensions/kotlin) must be installed manually from Zed's extension gallery (`auto_install_extensions` is not allowed in project config); `.zed/settings.json` selects JetBrains' official kotlin-lsp (which imports the Gradle build from the repository root) and disables the community kotlin-language-server, which cannot resolve Android/Gradle classpaths. The extension downloads the language server inside the container on first use. The tasks assume a single attached device; with several, run adb manually with `-s SERIAL`.
+Zed users: `.zed/tasks.json` defines project tasks for the container-side steps above (task spinner: `adb: list devices`, `adb: logcat`, `adb: shell`, `adb: screenshot`, `build: assembleDebug`, `install: app-debug.apk`, `run: launch Papertrail`), and `.zed/settings.json` pins the integrated terminal shell to bash, which is what the devcontainer image provides. The Kotlin extension (zed-extensions/kotlin) must be installed manually from Zed's extension gallery (`auto_install_extensions` is not allowed in project config); `.zed/settings.json` selects JetBrains' official kotlin-lsp (which imports the Gradle build from the repository root) and disables the community kotlin-language-server, which cannot resolve Android/Gradle classpaths. The extension downloads the language server inside the container on first use. Kotlin formatting on save uses the devcontainer's ktlint CLI rather than the language server (see step 5). The tasks assume a single attached device; with several, run adb manually with `-s SERIAL`.
 
 Contributors building locally can run the same wrapper command with their local JDK and Android build SDK (compile platform and build tools installed, and `ANDROID_HOME` set per step 2). Steps 2–3 are devcontainer-only; local builds skip them and run adb directly on the host.
+
+### 5. Kotlin lint, formatting, and pre-commit
+
+Run the style check or apply the formatter from the repository root:
+
+```bash
+./gradlew ktlintCheck
+./gradlew ktlintFormat
+```
+
+These tasks use the ktlint version pinned in `gradle/libs.versions.toml`; a separate CLI installation is not required. `.editorconfig` defines the shared style (two-space indentation, 100-column limit, Android Studio rules with the standard Compose function-naming exception).
+
+Install the Git pre-commit check once after cloning on the host or in an existing devcontainer:
+
+```bash
+pre-commit install --overwrite
+```
+
+New devcontainers do this automatically. The hook runs `ktlint` directly on staged `.kt` and `.kts` files. It does not format them: run `./gradlew ktlintFormat`, review the result, and stage it before committing.
+
+Zed's Kotlin settings also call `ktlint` directly and enable format-on-save. The devcontainer provides the pinned binary, so rebuild/recreate the container after changing the Dockerfile. Outside the devcontainer, install ktlint 2.0.0 and pre-commit 4.7.0 on `PATH` to use the same hook and Zed settings.
 
 ### Install and debug with adb
 

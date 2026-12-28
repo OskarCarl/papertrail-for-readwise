@@ -1,6 +1,11 @@
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
+  alias(libs.plugins.ktlint)
+}
+
+ktlint {
+  version.set(libs.versions.ktlint.get())
 }
 
 android {

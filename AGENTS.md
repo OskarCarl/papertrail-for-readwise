@@ -102,9 +102,13 @@ The Gradle build root is the repository root; the app module lives in `app/` (Ko
 
 ```bash
 ./gradlew assembleDebug                                        # build
+./gradlew ktlintCheck                                          # lint Kotlin + Kotlin scripts
+./gradlew ktlintFormat                                         # format using .editorconfig
 adb install -r app/build/outputs/apk/debug/app-debug.apk      # install
 adb shell am start -n app.papertrail.reader/.MainActivity   # launch
 ```
+
+Run `pre-commit install --overwrite` once after cloning to install the staged-file pre-commit check (new devcontainers do this automatically). See DEVELOPMENT.md for the Zed formatter setup.
 
 In the devcontainer these steps are Zed tasks (`.zed/tasks.json`); see DEVELOPMENT.md for the host/devcontainer split. Debug builds sign with the checked-in keystore `app/debug.keystore` (ADR-0026), so APKs from any plane are update-compatible — never use that key for release builds.
 

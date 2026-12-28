@@ -10,34 +10,32 @@ import androidx.compose.runtime.Composable
 // - No dynamic colors (Material You) — monochrome only
 
 private val EinkColorScheme = lightColorScheme(
-    primary = EinkBlack,
-    onPrimary = EinkWhite,
-    primaryContainer = EinkWhite,
-    onPrimaryContainer = EinkBlack,
-    secondary = EinkBlack,
-    onSecondary = EinkWhite,
-    secondaryContainer = EinkWhite,
-    onSecondaryContainer = EinkBlack,
-    tertiary = EinkBlack,
-    onTertiary = EinkWhite,
-    background = EinkWhite,
-    onBackground = EinkBlack,
-    surface = EinkWhite,
-    onSurface = EinkBlack,
-    surfaceVariant = EinkWhite,
-    onSurfaceVariant = EinkBlack,
-    outline = EinkBlack,
-    error = EinkBlack,
-    onError = EinkWhite,
+  primary = EinkBlack,
+  onPrimary = EinkWhite,
+  primaryContainer = EinkWhite,
+  onPrimaryContainer = EinkBlack,
+  secondary = EinkBlack,
+  onSecondary = EinkWhite,
+  secondaryContainer = EinkWhite,
+  onSecondaryContainer = EinkBlack,
+  tertiary = EinkBlack,
+  onTertiary = EinkWhite,
+  background = EinkWhite,
+  onBackground = EinkBlack,
+  surface = EinkWhite,
+  onSurface = EinkBlack,
+  surfaceVariant = EinkWhite,
+  onSurfaceVariant = EinkBlack,
+  outline = EinkBlack,
+  error = EinkBlack,
+  onError = EinkWhite,
 )
 
 @Composable
-fun PapertrailTheme(
-    content: @Composable () -> Unit
-) {
-    MaterialTheme(
-        colorScheme = EinkColorScheme,
-        typography = Typography,
-        content = content
-    )
+fun PapertrailTheme(content: @Composable () -> Unit) {
+  MaterialTheme(
+    colorScheme = EinkColorScheme,
+    typography = Typography,
+    content = content,
+  )
 }
