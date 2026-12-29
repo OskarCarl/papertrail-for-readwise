@@ -7,7 +7,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -21,11 +20,13 @@ import app.papertrail.reader.R
 import app.papertrail.reader.auth.AuthRepository
 import app.papertrail.reader.auth.model.AuthState
 import app.papertrail.reader.data.ArticleRepository
+import app.papertrail.reader.ui.account.AccountScreen
+import app.papertrail.reader.ui.account.AccountViewModel
 import app.papertrail.reader.ui.login.LoginScreen
 import app.papertrail.reader.ui.login.LoginViewModel
 import app.papertrail.reader.ui.main.MainScreen
 import app.papertrail.reader.ui.main.MainViewModel
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -34,12 +35,18 @@ object LoginRoute : NavKey
 @Serializable
 object MainRoute : NavKey
 
+@Serializable
+object AccountRoute : NavKey
+
 @Composable
-fun PapertrailApp(authRepository: AuthRepository, articleRepository: ArticleRepository) {
+fun PapertrailApp(
+  authRepository: AuthRepository,
+  articleRepository: ArticleRepository,
+  logoutScope: CoroutineScope,
+) {
   val authState by authRepository.state.collectAsStateWithLifecycle()
-  val logoutFailed by authRepository.logoutFailed.collectAsStateWithLifecycle()
+  val accountProfile by authRepository.accountProfile.collectAsStateWithLifecycle()
   val backStack = rememberNavBackStack(LoginRoute)
-  val scope = rememberCoroutineScope()
   // Required order: the ViewModel decorator depends on the SaveableStateHolder
   // decorator being present (SavedStateHandle support), otherwise it crashes.
   val saveableStateDecorator = rememberSaveableStateHolderNavEntryDecorator<NavKey>()
@@ -86,11 +93,18 @@ fun PapertrailApp(authRepository: AuthRepository, articleRepository: ArticleRepo
             viewModel(factory = MainViewModel.factory(articleRepository))
           MainScreen(
             viewModel = viewModel,
-            onLogout = { scope.launch { authRepository.logout() } },
-            logoutFailed = logoutFailed,
-            onLogoutErrorDismiss = authRepository::dismissLogoutError,
+            onAccountClick = { backStack.add(AccountRoute) },
+            accountEmail = accountProfile?.email,
             // Reader navigation will be connected with the Reader View.
             onArticleClick = {},
+          )
+        }
+        entry<AccountRoute> {
+          val viewModel: AccountViewModel =
+            viewModel(factory = AccountViewModel.factory(authRepository, logoutScope))
+          AccountScreen(
+            viewModel = viewModel,
+            onBack = { backStack.removeLastOrNull() },
           )
         }
       },

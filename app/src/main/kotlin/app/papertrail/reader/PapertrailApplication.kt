@@ -13,7 +13,7 @@ class PapertrailApplication : Application() {
   lateinit var container: AppContainer
     private set
 
-  private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+  internal val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
   override fun onCreate() {
     super.onCreate()

@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
           PapertrailApp(
             authRepository = authRepository,
             articleRepository = articleRepository,
+            logoutScope = (application as PapertrailApplication).applicationScope,
           )
         }
       }

@@ -67,7 +67,6 @@ import app.papertrail.reader.data.Article
 import app.papertrail.reader.data.ArticleLocation
 import app.papertrail.reader.data.SampleArticles
 import app.papertrail.reader.ui.eink.EinkBlack
-import app.papertrail.reader.ui.eink.EinkButton
 import app.papertrail.reader.ui.eink.EinkPopupMenu
 import app.papertrail.reader.ui.eink.EinkWhite
 import app.papertrail.reader.ui.eink.PapertrailTheme
@@ -77,9 +76,8 @@ import kotlinx.coroutines.flow.flowOf
 @Composable
 fun MainScreen(
   viewModel: MainViewModel,
-  onLogout: () -> Unit = {},
-  logoutFailed: Boolean = false,
-  onLogoutErrorDismiss: () -> Unit = {},
+  onAccountClick: () -> Unit = {},
+  accountEmail: String? = null,
   onArticleClick: (String) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
@@ -91,9 +89,8 @@ fun MainScreen(
     onLocationSelected = viewModel::selectLocation,
     onRefresh = viewModel::refresh,
     onArticleClick = onArticleClick,
-    onLogout = onLogout,
-    logoutFailed = logoutFailed,
-    onLogoutErrorDismiss = onLogoutErrorDismiss,
+    onAccountClick = onAccountClick,
+    accountEmail = accountEmail,
     modifier = modifier,
   )
 }
@@ -105,9 +102,8 @@ internal fun MainContent(
   onLocationSelected: (ArticleLocation) -> Unit,
   onRefresh: () -> Unit,
   onArticleClick: (String) -> Unit,
-  onLogout: () -> Unit,
-  logoutFailed: Boolean = false,
-  onLogoutErrorDismiss: () -> Unit = {},
+  onAccountClick: () -> Unit,
+  accountEmail: String? = null,
   modifier: Modifier = Modifier,
 ) {
   Scaffold(
@@ -118,7 +114,8 @@ internal fun MainContent(
         isRefreshing = uiState.isRefreshing,
         onLocationSelected = onLocationSelected,
         onRefresh = onRefresh,
-        onLogout = onLogout,
+        onAccountClick = onAccountClick,
+        accountEmail = accountEmail,
       )
     },
   ) { innerPadding ->
@@ -127,27 +124,6 @@ internal fun MainContent(
         .fillMaxSize()
         .padding(innerPadding),
     ) {
-      if (logoutFailed) {
-        Column(
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp),
-        ) {
-          Text(
-            text = stringResource(R.string.logout_error),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
-          )
-          EinkButton(
-            text = stringResource(R.string.dismiss),
-            onClick = onLogoutErrorDismiss,
-            modifier = Modifier
-              .align(Alignment.End)
-              .padding(top = 8.dp),
-          )
-        }
-        HorizontalDivider(thickness = 1.dp, color = EinkBlack)
-      }
       if (uiState.refreshFailed) {
         Text(
           text = stringResource(R.string.refresh_error),
@@ -197,7 +173,8 @@ private fun MainBottomBar(
   isRefreshing: Boolean,
   onLocationSelected: (ArticleLocation) -> Unit,
   onRefresh: () -> Unit,
-  onLogout: () -> Unit,
+  onAccountClick: () -> Unit,
+  accountEmail: String?,
 ) {
   var menuExpanded by remember { mutableStateOf(false) }
 
@@ -241,10 +218,22 @@ private fun MainBottomBar(
           onDismissRequest = { menuExpanded = false },
         ) {
           DropdownMenuItem(
-            text = { Text(text = stringResource(R.string.log_out)) },
+            text = {
+              Column {
+                Text(text = stringResource(R.string.account))
+                accountEmail?.takeIf { it.isNotBlank() }?.let { email ->
+                  Text(
+                    text = email,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                }
+              }
+            },
             onClick = {
               menuExpanded = false
-              onLogout()
+              onAccountClick()
             },
             modifier = Modifier.heightIn(min = 56.dp),
           )
@@ -710,7 +699,8 @@ fun MainScreenPreview() {
       onLocationSelected = {},
       onRefresh = {},
       onArticleClick = {},
-      onLogout = {},
+      onAccountClick = {},
+      accountEmail = "reader@example.com",
     )
   }
 }
