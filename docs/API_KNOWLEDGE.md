@@ -28,10 +28,16 @@ To verify a token is valid, make a GET request to `https://readwise.io/api/v2/au
 
 Readwise runs a full OAuth 2.0 authorization server. This enables a "Login with Readwise" flow where users authenticate via the normal web login (email/password or "Sign in with Amazon") and your app receives tokens automatically.
 
-**Discovery endpoint:**
+**Discovery endpoints:**
 ```
 GET https://readwise.io/o/.well-known/oauth-authorization-server
+GET https://readwise.io/o/.well-known/openid-configuration
 ```
+
+The OAuth document supplies the authorization, token, and registration endpoints. The
+OpenID Connect (OIDC) document supplies the issuer (`https://readwise.io/`) and
+UserInfo endpoint (`https://readwise.io/o/userinfo`). They are separate documents;
+do not assume their issuer values are identical.
 
 **OAuth endpoints:**
 
@@ -61,7 +67,29 @@ GET https://readwise.io/o/.well-known/oauth-authorization-server
 6. Callback with auth code     → redirect_uri?code=...&state=...
 7. Exchange code for tokens    → POST /o/token/ (grant_type=authorization_code) → access_token + refresh_token
 8. Refresh when expired        → POST /o/token/ (grant_type=refresh_token) → new access_token
+9. Fetch account identity      → GET /o/userinfo with `Authorization: Bearer <access_token>`
 ```
+
+**Verified account identity and profile (authenticated probe, 2026-12-29):**
+
+- The token response can include an `id_token`, but an app must not use its claims for
+  identity until it validates the JWT signature, issuer, audience, expiry, and nonce.
+- `GET https://readwise.io/o/userinfo` with the OAuth access token returned `sub`.
+  Use the OIDC issuer plus `sub` as the stable account key; never use email as the key.
+  The app stores this as an opaque `issuer|sub` string. Identity and profile URLs are
+  accepted only over HTTPS on `readwise.io`; an invalid optional legacy profile URL
+  skips that legacy request without blocking verified identity or UserInfo email fallback.
+- `GET https://readwise.io/api/v2/user/` with the same Bearer token returned
+  `user.email`, `user.id`, and profile metadata. It returned no display/name field.
+  Treat this legacy endpoint as best-effort profile metadata, not as the identity
+  authority. If it is unavailable, login can still proceed with UserInfo identity.
+  Sessions saved before profile support recover a missing profile best-effort at
+  restore/Account opening; failure leaves the session intact for manual retry.
+- OIDC metadata advertised only `sub` in `claims_supported` and only the `openid`,
+  `read`, and `write` scopes. Do not assume profile claims such as `name` or `email`
+  are available. The Account page shows email or an explicit unavailable value;
+  optional display name is retained only as profile metadata, not as a username.
+  Article counts and local database sizes are placeholders marked "Not available yet".
 
 **Client registration request:**
 ```json

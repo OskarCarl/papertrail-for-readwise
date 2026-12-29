@@ -4,6 +4,7 @@
 - **Date:** 2026-12-22
 - **Related:** ADR-0003 (OAuth 2.0 with PKCE), ADR-0006 (No Analytics — Email Feedback Only), ADR-0009 (View Definitions and System UI), ADR-0010 (Offline-First Local Caching), ADR-0020 (Offline Save Queuing), ADR-0021 (Reader View Image Loading), ADR-0024 (Reader View Rendering)
 - **Amended by:** ADR-0032 — cached article HTML storage location only
+- **Amended by:** ADR-0033 — verified identity and same-account re-login cache preservation only
 
 ## Context
 
