@@ -41,6 +41,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -76,6 +77,7 @@ import app.papertrail.reader.data.ArticleLocation
 import app.papertrail.reader.data.SampleArticles
 import app.papertrail.reader.ui.eink.EinkBlack
 import app.papertrail.reader.ui.eink.EinkPopupMenu
+import app.papertrail.reader.ui.eink.EinkToast
 import app.papertrail.reader.ui.eink.EinkWhite
 import app.papertrail.reader.ui.eink.PapertrailTheme
 import app.papertrail.reader.ui.eink.einkPressHighlight
@@ -91,9 +93,11 @@ fun MainScreen(
   modifier: Modifier = Modifier,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val toastMessage by viewModel.toastMessage.collectAsStateWithLifecycle()
   val articles = viewModel.articles.collectAsLazyPagingItems()
   MainContent(
     uiState = uiState,
+    toastMessage = toastMessage,
     articles = articles,
     onLocationSelected = viewModel::selectLocation,
     onShowViewedFeedItemsChange = viewModel::setShowViewedFeedItems,
@@ -108,6 +112,7 @@ fun MainScreen(
 @Composable
 internal fun MainContent(
   uiState: MainUiState,
+  toastMessage: MainToastMessage?,
   articles: LazyPagingItems<Article>,
   onLocationSelected: (ArticleLocation) -> Unit,
   onShowViewedFeedItemsChange: (Boolean) -> Unit,
@@ -132,47 +137,64 @@ internal fun MainContent(
       )
     },
   ) { innerPadding ->
-    Column(
+    Box(
       modifier = Modifier
         .fillMaxSize()
         .padding(innerPadding),
     ) {
-      if (uiState.refreshFailed) {
-        Text(
-          text = stringResource(R.string.refresh_error),
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.error,
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-      }
-      if (uiState.isRefreshing) {
-        Text(
-          text = stringResource(R.string.refreshing),
-          style = MaterialTheme.typography.bodyMedium,
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-      }
-      val refreshState = articles.loadState.refresh
-      when {
-        refreshState is LoadState.Loading && articles.itemCount == 0 ->
-          ListMessage(stringResource(R.string.loading_articles))
+      Column(modifier = Modifier.fillMaxSize()) {
+        if (uiState.refreshFailed) {
+          Text(
+            text = stringResource(R.string.refresh_error),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 16.dp, vertical = 8.dp),
+          )
+        }
+        if (uiState.isRefreshing) {
+          Text(
+            text = stringResource(R.string.refreshing),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 16.dp, vertical = 8.dp),
+          )
+        }
+        val refreshState = articles.loadState.refresh
+        when {
+          refreshState is LoadState.Loading && articles.itemCount == 0 ->
+            ListMessage(stringResource(R.string.loading_articles))
 
-        refreshState is LoadState.Error && articles.itemCount == 0 ->
-          ListErrorMessage(onRetry = articles::retry)
+          refreshState is LoadState.Error && articles.itemCount == 0 ->
+            ListErrorMessage(onRetry = articles::retry)
 
-        articles.itemCount == 0 -> ListMessage(stringResource(R.string.no_articles))
+          articles.itemCount == 0 -> ListMessage(stringResource(R.string.no_articles))
 
-        else -> {
-          if (refreshState is LoadState.Error) {
-            PagingErrorRow(onRetry = articles::retry)
+          else -> {
+            if (refreshState is LoadState.Error) {
+              PagingErrorRow(onRetry = articles::retry)
+            }
+            ArticleList(
+              articles = articles,
+              onArticleClick = onArticleClick,
+            )
           }
-          ArticleList(
-            articles = articles,
-            onArticleClick = onArticleClick,
+        }
+      }
+      toastMessage?.let { message ->
+        key(message.id) {
+          EinkToast(
+            text = stringResource(
+              when (message.type) {
+                MainToastType.REFRESH_COMPLETE -> R.string.refresh_complete
+                MainToastType.REFRESH_FAILED -> R.string.refresh_failed
+              },
+            ),
+            modifier = Modifier
+              .align(Alignment.BottomCenter)
+              .padding(horizontal = 16.dp),
           )
         }
       }
@@ -872,6 +894,7 @@ fun MainScreenPreview() {
   PapertrailTheme {
     MainContent(
       uiState = MainUiState(selectedLocation = ArticleLocation.INBOX),
+      toastMessage = null,
       articles = articles,
       onLocationSelected = {},
       onShowViewedFeedItemsChange = {},

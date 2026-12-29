@@ -15,13 +15,16 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -51,6 +54,7 @@ class MainViewModelTest {
     assertEquals(ArticleLocation.INBOX, state.selectedLocation)
     assertEquals(listOf("sample-inbox-2", "sample-inbox-1"), articles.map { it.id })
     assertFalse(state.isRefreshing)
+    assertNull(viewModel.toastMessage.value)
   }
 
   @Test
@@ -168,11 +172,13 @@ class MainViewModelTest {
     advanceUntilIdle()
 
     viewModel.refresh()
-    advanceUntilIdle()
+    runCurrent()
 
     assertEquals(1, repository.refreshCount)
     assertFalse(viewModel.uiState.value.isRefreshing)
     assertFalse(viewModel.uiState.value.refreshFailed)
+    assertEquals(MainToastType.REFRESH_COMPLETE, viewModel.toastMessage.value?.type)
+    advanceUntilIdle()
   }
 
   @Test
@@ -184,11 +190,75 @@ class MainViewModelTest {
     advanceUntilIdle()
 
     viewModel.refresh()
-    advanceUntilIdle()
+    runCurrent()
 
     assertEquals(1, repository.refreshCount)
     assertFalse(viewModel.uiState.value.isRefreshing)
     assertTrue(viewModel.uiState.value.refreshFailed)
+    assertEquals(MainToastType.REFRESH_FAILED, viewModel.toastMessage.value?.type)
+    advanceUntilIdle()
+  }
+
+  @Test
+  fun manualRefreshToastRemainsVisibleForMinimumDuration() = runTest(dispatcher) {
+    val viewModel =
+      MainViewModel(RecordingArticleRepository(SampleArticles.all), SavedStateHandle())
+    advanceUntilIdle()
+
+    viewModel.refresh()
+    runCurrent()
+    val shownMessage = requireNotNull(viewModel.toastMessage.value)
+
+    advanceTimeBy(MainViewModel.TOAST_MIN_DURATION_MS - 1)
+    runCurrent()
+    assertEquals(shownMessage, viewModel.toastMessage.value)
+
+    advanceTimeBy(1)
+    runCurrent()
+    assertNull(viewModel.toastMessage.value)
+  }
+
+  @Test
+  fun rapidManualRefreshCompletionsAreQueued() = runTest(dispatcher) {
+    val repository = RecordingArticleRepository(SampleArticles.all)
+    val viewModel = MainViewModel(repository, SavedStateHandle())
+    advanceUntilIdle()
+
+    viewModel.refresh()
+    runCurrent()
+    val firstMessage = requireNotNull(viewModel.toastMessage.value)
+
+    repository.refreshError = IllegalStateException("failed")
+    viewModel.refresh()
+    runCurrent()
+    assertEquals(firstMessage, viewModel.toastMessage.value)
+
+    advanceTimeBy(MainViewModel.TOAST_MIN_DURATION_MS)
+    runCurrent()
+    val secondMessage = requireNotNull(viewModel.toastMessage.value)
+    assertEquals(MainToastType.REFRESH_FAILED, secondMessage.type)
+    assertTrue(secondMessage.id > firstMessage.id)
+
+    advanceTimeBy(MainViewModel.TOAST_MIN_DURATION_MS - 1)
+    runCurrent()
+    assertEquals(secondMessage, viewModel.toastMessage.value)
+
+    advanceTimeBy(1)
+    runCurrent()
+    assertNull(viewModel.toastMessage.value)
+  }
+
+  @Test
+  fun automaticRepositoryRefreshDoesNotShowToast() = runTest(dispatcher) {
+    val repository = RecordingArticleRepository(SampleArticles.all)
+    val viewModel = MainViewModel(repository, SavedStateHandle())
+    advanceUntilIdle()
+
+    repository.refresh()
+    advanceUntilIdle()
+
+    assertEquals(1, repository.refreshCount)
+    assertNull(viewModel.toastMessage.value)
   }
 
   private fun feedArticle(id: String, readingProgress: Double?) = SampleArticles.all.first().copy(

@@ -14,6 +14,8 @@
     <string name="feed">Feed</string>
     <string name="refresh">Refresh</string>
     <string name="refreshing">Refreshing…</string>
+    <string name="refresh_complete">Refresh complete</string>
+    <string name="refresh_failed">Refresh failed</string>
     <string name="refresh_error">Couldn’t refresh articles. Use Refresh to try again.</string>
     <string name="loading_articles">Loading articles…</string>
     <string name="article_list_error">Couldn’t load articles.</string>

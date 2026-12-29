@@ -13,10 +13,13 @@ import app.papertrail.reader.data.ArticleLocation
 import app.papertrail.reader.data.ArticleRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -28,6 +31,13 @@ data class MainUiState(
   val isRefreshing: Boolean = false,
   val refreshFailed: Boolean = false,
 )
+
+enum class MainToastType {
+  REFRESH_COMPLETE,
+  REFRESH_FAILED,
+}
+
+data class MainToastMessage(val id: Long, val type: MainToastType)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainViewModel(
@@ -45,6 +55,12 @@ class MainViewModel(
   )
   private val isRefreshing = MutableStateFlow(false)
   private val refreshFailed = MutableStateFlow(false)
+  private val _toastMessage = MutableStateFlow<MainToastMessage?>(null)
+  private val pendingToastTypes = ArrayDeque<MainToastType>()
+  private var toastDismissJob: Job? = null
+  private var nextToastId = 0L
+
+  val toastMessage: StateFlow<MainToastMessage?> = _toastMessage.asStateFlow()
 
   val articles: Flow<PagingData<Article>> = combine(
     selectedLocation,
@@ -94,21 +110,49 @@ class MainViewModel(
     viewModelScope.launch {
       isRefreshing.value = true
       refreshFailed.value = false
-      try {
+      val toastType = try {
         articleRepository.refresh()
+        MainToastType.REFRESH_COMPLETE
       } catch (e: CancellationException) {
         throw e
       } catch (_: Exception) {
         refreshFailed.value = true
+        MainToastType.REFRESH_FAILED
       } finally {
         isRefreshing.value = false
       }
+      enqueueToast(toastType)
+    }
+  }
+
+  private fun enqueueToast(type: MainToastType) {
+    pendingToastTypes.addLast(type)
+    if (toastDismissJob == null) showNextToast()
+  }
+
+  private fun showNextToast() {
+    val type = pendingToastTypes.removeFirstOrNull()
+    if (type == null) {
+      _toastMessage.value = null
+      toastDismissJob = null
+      return
+    }
+
+    _toastMessage.value = MainToastMessage(
+      id = ++nextToastId,
+      type = type,
+    )
+    toastDismissJob = viewModelScope.launch {
+      delay(TOAST_MIN_DURATION_MS)
+      toastDismissJob = null
+      showNextToast()
     }
   }
 
   companion object {
     internal const val SELECTED_LOCATION_KEY = "selected_location"
     internal const val SHOW_VIEWED_FEED_ITEMS_KEY = "show_viewed_feed_items"
+    internal const val TOAST_MIN_DURATION_MS = 2_000L
 
     fun factory(articleRepository: ArticleRepository) = viewModelFactory {
       initializer {

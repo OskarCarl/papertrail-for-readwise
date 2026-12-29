@@ -105,3 +105,4 @@ ADRs are ordered so that later ADRs reference earlier ones. ADR-0001 is a pure o
 | [0025](0025-logout-account-data-lifecycle.md) | Logout and Account Data Lifecycle | accepted |
 | [0031](0031-eink-control-styling.md) | E-ink Control Styling and Persistent Indicators | accepted |
 | [0033](0033-verified-account-identity-and-account-page.md) | Verified Account Identity and Account Page | accepted |
+| [0035](0035-eink-toast-messages.md) | E-ink Toast Messages | accepted |

@@ -3,6 +3,7 @@
 - **Status:** accepted
 - **Date:** 2026-12-22
 - **Related:** ADR-0009 (View Definitions and System UI), ADR-0012 (E-ink Optimized Reading), ADR-0015 (WebView E-ink Optimizations), ADR-0019 (WebView Offline Info Box), ADR-0020 (Offline Save Queuing), ADR-0021 (Reader View Image Loading)
+- **Amended by:** ADR-0035 (shared toast styling, placement, and minimum display duration only)
 
 *Split from the original combined draft "ADR-0018: Offline Detection and Handling" — this ADR covers only connectivity detection and status notification.*
 
