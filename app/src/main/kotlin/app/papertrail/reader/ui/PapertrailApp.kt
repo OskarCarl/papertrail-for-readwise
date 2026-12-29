@@ -1,5 +1,8 @@
 package app.papertrail.reader.ui
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.togetherWith
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,9 +20,11 @@ import androidx.navigation3.ui.NavDisplay
 import app.papertrail.reader.R
 import app.papertrail.reader.auth.AuthRepository
 import app.papertrail.reader.auth.model.AuthState
+import app.papertrail.reader.data.ArticleRepository
 import app.papertrail.reader.ui.login.LoginScreen
 import app.papertrail.reader.ui.login.LoginViewModel
 import app.papertrail.reader.ui.main.MainScreen
+import app.papertrail.reader.ui.main.MainViewModel
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -30,7 +35,7 @@ object LoginRoute : NavKey
 object MainRoute : NavKey
 
 @Composable
-fun PapertrailApp(authRepository: AuthRepository) {
+fun PapertrailApp(authRepository: AuthRepository, articleRepository: ArticleRepository) {
   val authState by authRepository.state.collectAsStateWithLifecycle()
   val backStack = rememberNavBackStack(LoginRoute)
   val scope = rememberCoroutineScope()
@@ -63,6 +68,11 @@ fun PapertrailApp(authRepository: AuthRepository) {
     else -> NavDisplay(
       backStack = backStack,
       onBack = { backStack.removeLastOrNull() },
+      transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+      popTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+      predictivePopTransitionSpec = { _ ->
+        EnterTransition.None togetherWith ExitTransition.None
+      },
       entryDecorators = listOf(saveableStateDecorator, viewModelDecorator),
       entryProvider = entryProvider {
         entry<LoginRoute> {
@@ -71,7 +81,14 @@ fun PapertrailApp(authRepository: AuthRepository) {
           LoginScreen(viewModel)
         }
         entry<MainRoute> {
-          MainScreen(onLogout = { scope.launch { authRepository.logout() } })
+          val viewModel: MainViewModel =
+            viewModel(factory = MainViewModel.factory(articleRepository))
+          MainScreen(
+            viewModel = viewModel,
+            onLogout = { scope.launch { authRepository.logout() } },
+            // Reader navigation will be connected with the Reader View.
+            onArticleClick = {},
+          )
         }
       },
     )

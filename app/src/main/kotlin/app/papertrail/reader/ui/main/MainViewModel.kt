@@ -1,0 +1,86 @@
+package app.papertrail.reader.ui.main
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import app.papertrail.reader.data.Article
+import app.papertrail.reader.data.ArticleLocation
+import app.papertrail.reader.data.ArticleRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class MainUiState(
+  val selectedLocation: ArticleLocation = ArticleLocation.INBOX,
+  val articles: List<Article> = emptyList(),
+  val isLoading: Boolean = true,
+  val isRefreshing: Boolean = false,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MainViewModel(
+  private val articleRepository: ArticleRepository,
+  private val savedStateHandle: SavedStateHandle,
+) : ViewModel() {
+
+  private val selectedLocation = MutableStateFlow(
+    savedStateHandle.get<String>(SELECTED_LOCATION_KEY)
+      ?.let(ArticleLocation::fromApiValue)
+      ?: ArticleLocation.INBOX,
+  )
+  private val isRefreshing = MutableStateFlow(false)
+
+  private val locationAndArticles = selectedLocation.flatMapLatest { location ->
+    articleRepository.observeArticles(location).map { articles -> location to articles }
+  }
+
+  val uiState: StateFlow<MainUiState> =
+    combine(locationAndArticles, isRefreshing) { state, refreshing ->
+      MainUiState(
+        selectedLocation = state.first,
+        articles = state.second,
+        isLoading = false,
+        isRefreshing = refreshing,
+      )
+    }.stateIn(
+      scope = viewModelScope,
+      started = SharingStarted.Eagerly,
+      initialValue = MainUiState(selectedLocation = selectedLocation.value),
+    )
+
+  fun selectLocation(location: ArticleLocation) {
+    savedStateHandle[SELECTED_LOCATION_KEY] = location.apiValue
+    selectedLocation.value = location
+  }
+
+  fun refresh() {
+    if (isRefreshing.value) return
+    viewModelScope.launch {
+      isRefreshing.value = true
+      try {
+        articleRepository.refresh()
+      } finally {
+        isRefreshing.value = false
+      }
+    }
+  }
+
+  companion object {
+    internal const val SELECTED_LOCATION_KEY = "selected_location"
+
+    fun factory(articleRepository: ArticleRepository) = viewModelFactory {
+      initializer {
+        MainViewModel(articleRepository, createSavedStateHandle())
+      }
+    }
+  }
+}

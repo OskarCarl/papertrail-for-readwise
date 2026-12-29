@@ -2,7 +2,17 @@
     <string name="app_name">Papertrail</string>
     <string name="app_tagline">E-ink reader for Readwise Reader</string>
     <string name="sign_in_with_readwise">Sign in with Readwise</string>
-    <string name="opening_browser">Opening browser…</string>
+    <string name="login_in_progress">Signing in…</string>
     <string name="checking_session">Checking session…</string>
     <string name="log_out">Log out</string>
+    <string name="inbox">Inbox</string>
+    <string name="later">Later</string>
+    <string name="archive">Archive</string>
+    <string name="feed">Feed</string>
+    <string name="refresh">Refresh</string>
+    <string name="refreshing">Refreshing…</string>
+    <string name="loading_articles">Loading articles…</string>
+    <string name="no_articles">No articles in this list.</string>
+    <string name="reading_time">%1$d min</string>
+    <string name="more_actions">More actions</string>
 </resources>

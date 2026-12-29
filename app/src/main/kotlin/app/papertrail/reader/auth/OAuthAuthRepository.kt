@@ -21,6 +21,8 @@ class OAuthAuthRepository(
 
   private val _state = MutableStateFlow<AuthState>(AuthState.Unknown)
   override val state: StateFlow<AuthState> = _state.asStateFlow()
+  private val _loginInProgress = MutableStateFlow(false)
+  override val loginInProgress: StateFlow<Boolean> = _loginInProgress.asStateFlow()
 
   private var cachedEndpoints: OAuthEndpoints? = null
   private var pendingLogin: PendingLogin? = null
@@ -38,6 +40,7 @@ class OAuthAuthRepository(
   }
 
   override suspend fun beginLogin(): String? = withContext(ioDispatcher) {
+    _loginInProgress.value = true
     try {
       val endpoints = endpoints()
       val registration = tokenStorage.loadClientRegistration()
@@ -54,43 +57,54 @@ class OAuthAuthRepository(
         state = state,
       )
     } catch (e: Exception) {
+      _loginInProgress.value = false
       _state.value = AuthState.Error("Could not start login: ${e.message}")
       null
     }
   }
 
   override suspend fun completeLogin(callbackUri: String) = withContext(ioDispatcher) {
-    val pending = pendingLogin
-    if (pending == null) {
-      _state.value = AuthState.Error("Login callback received but no login is in progress")
-      return@withContext
-    }
-    val uri = Uri.parse(callbackUri)
-    val error = uri.getQueryParameter("error")
-    if (error != null) {
-      pendingLogin = null
-      _state.value = AuthState.Error("Login failed: $error")
-      return@withContext
-    }
-    val code = uri.getQueryParameter("code")
-    val returnedState = uri.getQueryParameter("state")
-    if (code == null || returnedState != pending.state) {
-      _state.value = AuthState.Error("Invalid login callback (state mismatch)")
-      return@withContext
-    }
     try {
-      val tokens = oAuthClient.exchangeCode(
-        pending.endpoints.token,
-        code,
-        pending.verifier,
-        pending.registration,
-      )
-      tokenStorage.saveTokens(tokens)
-      pendingLogin = null
-      _state.value = AuthState.LoggedIn
-    } catch (e: Exception) {
-      _state.value = AuthState.Error("Token exchange failed: ${e.message}")
+      val pending = pendingLogin
+      if (pending == null) {
+        _state.value = AuthState.Error("Login callback received but no login is in progress")
+        return@withContext
+      }
+      val uri = Uri.parse(callbackUri)
+      val error = uri.getQueryParameter("error")
+      if (error != null) {
+        pendingLogin = null
+        _state.value = AuthState.Error("Login failed: $error")
+        return@withContext
+      }
+      val code = uri.getQueryParameter("code")
+      val returnedState = uri.getQueryParameter("state")
+      if (code == null || returnedState != pending.state) {
+        _state.value = AuthState.Error("Invalid login callback (state mismatch)")
+        return@withContext
+      }
+      try {
+        val tokens = oAuthClient.exchangeCode(
+          pending.endpoints.token,
+          code,
+          pending.verifier,
+          pending.registration,
+        )
+        tokenStorage.saveTokens(tokens)
+        pendingLogin = null
+        _state.value = AuthState.LoggedIn
+      } catch (e: Exception) {
+        _state.value = AuthState.Error("Token exchange failed: ${e.message}")
+      }
+    } finally {
+      _loginInProgress.value = false
     }
+  }
+
+  override fun cancelLogin() {
+    if (!_loginInProgress.value) return
+    pendingLogin = null
+    _loginInProgress.value = false
   }
 
   override suspend fun accessToken(): String? = withContext(ioDispatcher) {
@@ -110,6 +124,7 @@ class OAuthAuthRepository(
   override suspend fun logout() = withContext(ioDispatcher) {
     tokenStorage.clearTokens()
     pendingLogin = null
+    _loginInProgress.value = false
     _state.value = AuthState.LoggedOut
     // TODO: best-effort server-side token revocation (ADR-0025).
   }

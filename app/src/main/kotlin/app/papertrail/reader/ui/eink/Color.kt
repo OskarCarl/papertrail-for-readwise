@@ -1,4 +1,4 @@
-package app.papertrail.reader.ui.theme
+package app.papertrail.reader.ui.eink
 
 import androidx.compose.ui.graphics.Color
 

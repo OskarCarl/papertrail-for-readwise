@@ -6,17 +6,14 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.papertrail.reader.auth.AuthRepository
 import app.papertrail.reader.auth.model.AuthState
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 class LoginViewModel(private val authRepository: AuthRepository) : ViewModel() {
 
   val authState: StateFlow<AuthState> = authRepository.state
 
-  private val _loginInProgress = MutableStateFlow(false)
-  val loginInProgress: StateFlow<Boolean> = _loginInProgress.asStateFlow()
+  val loginInProgress: StateFlow<Boolean> = authRepository.loginInProgress
 
   /**
    * Starts the OAuth flow; [onAuthorizationUrl] is called on the main thread
@@ -24,9 +21,7 @@ class LoginViewModel(private val authRepository: AuthRepository) : ViewModel() {
    */
   fun startLogin(onAuthorizationUrl: (String) -> Unit) {
     viewModelScope.launch {
-      _loginInProgress.value = true
       val url = authRepository.beginLogin()
-      _loginInProgress.value = false
       if (url != null) onAuthorizationUrl(url)
     }
   }

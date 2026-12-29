@@ -5,6 +5,8 @@ import app.papertrail.reader.auth.AuthRepository
 import app.papertrail.reader.auth.OAuthAuthRepository
 import app.papertrail.reader.auth.OAuthClient
 import app.papertrail.reader.auth.TokenStorage
+import app.papertrail.reader.data.ArticleRepository
+import app.papertrail.reader.data.FakeArticleRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.android.Android
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
@@ -24,4 +26,7 @@ class AppContainer(context: Context) {
     tokenStorage = TokenStorage(context),
     oAuthClient = OAuthClient(httpClient),
   )
+
+  // Temporary fixture source; replace with the offline-first Room/API repository (ADR-0010).
+  val articleRepository: ArticleRepository = FakeArticleRepository()
 }

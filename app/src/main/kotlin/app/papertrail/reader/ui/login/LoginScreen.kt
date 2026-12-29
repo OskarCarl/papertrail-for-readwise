@@ -5,9 +5,7 @@ import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -22,7 +20,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.papertrail.reader.R
 import app.papertrail.reader.auth.model.AuthState
-import app.papertrail.reader.ui.theme.PapertrailTheme
+import app.papertrail.reader.ui.eink.EinkButton
+import app.papertrail.reader.ui.eink.PapertrailTheme
 
 @Composable
 fun LoginScreen(viewModel: LoginViewModel, modifier: Modifier = Modifier) {
@@ -36,7 +35,11 @@ fun LoginScreen(viewModel: LoginViewModel, modifier: Modifier = Modifier) {
     onSignIn = {
       viewModel.startLogin { url ->
         // System browser / Custom Tab only — never an embedded WebView (ADR-0029).
-        CustomTabsIntent.Builder().build().launchUrl(context, Uri.parse(url))
+        CustomTabsIntent.Builder()
+          .setStartAnimations(context, R.anim.no_animation, R.anim.no_animation)
+          .setExitAnimations(context, R.anim.no_animation, R.anim.no_animation)
+          .build()
+          .launchUrl(context, Uri.parse(url))
       }
     },
     modifier = modifier,
@@ -76,19 +79,14 @@ private fun LoginContent(
           modifier = Modifier.padding(top = 24.dp),
         )
       }
-      Button(
+      EinkButton(
+        text = stringResource(
+          if (loginInProgress) R.string.login_in_progress else R.string.sign_in_with_readwise,
+        ),
         onClick = onSignIn,
         enabled = !loginInProgress,
-        modifier = Modifier
-          .padding(top = 32.dp)
-          .heightIn(min = 56.dp), // e-ink touch target (ADR-0012)
-      ) {
-        Text(
-          text = stringResource(
-            if (loginInProgress) R.string.opening_browser else R.string.sign_in_with_readwise,
-          ),
-        )
-      }
+        modifier = Modifier.padding(top = 32.dp),
+      )
     }
   }
 }
@@ -98,5 +96,13 @@ private fun LoginContent(
 private fun LoginScreenPreview() {
   PapertrailTheme {
     LoginContent(AuthState.LoggedOut, loginInProgress = false, onSignIn = {})
+  }
+}
+
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+private fun LoginScreenInProgressPreview() {
+  PapertrailTheme {
+    LoginContent(AuthState.LoggedOut, loginInProgress = true, onSignIn = {})
   }
 }

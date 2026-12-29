@@ -11,6 +11,9 @@ interface AuthRepository {
 
   val state: StateFlow<AuthState>
 
+  /** True while authorization or callback handling is in progress. */
+  val loginInProgress: StateFlow<Boolean>
+
   /** Loads any stored session into [state]. Call once at app start. */
   suspend fun restoreSession()
 
@@ -27,6 +30,9 @@ interface AuthRepository {
    * Updates [state] to [AuthState.LoggedIn] or [AuthState.Error].
    */
   suspend fun completeLogin(callbackUri: String)
+
+  /** Clears an abandoned login when the host resumes without an OAuth callback. */
+  fun cancelLogin()
 
   /**
    * Returns a valid access token, refreshing it first if expired or about to
