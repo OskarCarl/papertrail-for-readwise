@@ -91,6 +91,35 @@ class RoomArticleRepositoryTest {
   }
 
   @Test
+  fun feedPagingCanExcludeViewedItemsAndRetainsReadingProgress() = runTest {
+    val articles = listOf(
+      article("unread", location = ArticleLocation.FEED, readingProgress = null),
+      article("threshold", location = ArticleLocation.FEED, readingProgress = 0.01),
+      article("viewed", location = ArticleLocation.FEED, readingProgress = 0.010_001),
+      article("inbox", location = ArticleLocation.INBOX, readingProgress = 0.5),
+    )
+    articleDao.upsertAll(articles.map { it.toEntity(cachedAtEpoch = now) })
+    val repository = repository()
+
+    val visibleFeed = repository.observeArticles(
+      ArticleLocation.FEED,
+      includeViewed = false,
+    ).take(1).asSnapshot { appendScrollWhile { true } }
+    val completeFeed = repository.observeArticles(ArticleLocation.FEED)
+      .take(1)
+      .asSnapshot { appendScrollWhile { true } }
+    val inbox = repository.observeArticles(
+      ArticleLocation.INBOX,
+      includeViewed = false,
+    ).take(1).asSnapshot { appendScrollWhile { true } }
+
+    assertEquals(setOf("unread", "threshold"), visibleFeed.map { it.id }.toSet())
+    assertEquals(articles.count { it.location == ArticleLocation.FEED }, completeFeed.size)
+    assertEquals(0.010_001, completeFeed.first { it.id == "viewed" }.readingProgress)
+    assertEquals(listOf("inbox"), inbox.map { it.id })
+  }
+
+  @Test
   fun missingRestoredHtmlIsMarkedUncachedAndFetchedOnDemand() = runTest {
     val id = "restored"
     articleDao.upsert(
@@ -246,12 +275,14 @@ class RoomArticleRepositoryTest {
     location: ArticleLocation = ArticleLocation.INBOX,
     savedAtEpoch: Long? = 1_000,
     parentId: String? = null,
+    readingProgress: Double? = null,
   ) = SampleArticles.all.first().copy(
     id = id,
     title = "Title $id",
     location = location,
     savedAt = savedAtEpoch?.let { Instant.ofEpochMilli(it).toString() },
     parentId = parentId,
+    readingProgress = readingProgress,
   )
 
   private class RecordingContentStore(private val delegate: ArticleContentStore) :

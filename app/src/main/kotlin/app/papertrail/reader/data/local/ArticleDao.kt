@@ -11,13 +11,21 @@ interface ArticleDao {
 
   @Query(
     """
-      SELECT id, title, author, readingTimeMinutes, location, savedAtEpoch
+      SELECT id, title, author, readingTimeMinutes, location, savedAtEpoch, readingProgress
       FROM articles
       WHERE location = :location AND parentId IS NULL
+        AND (
+          :includeViewed
+          OR location != 'feed'
+          OR COALESCE(readingProgress, 0.0) <= 0.01
+        )
       ORDER BY savedAtEpoch DESC, id DESC
     """,
   )
-  fun pagingByLocation(location: String): PagingSource<Int, ArticleListItem>
+  fun pagingByLocation(
+    location: String,
+    includeViewed: Boolean,
+  ): PagingSource<Int, ArticleListItem>
 
   @Query("SELECT * FROM articles WHERE id = :id")
   fun observeById(id: String): Flow<ArticleEntity?>

@@ -1,5 +1,6 @@
 package app.papertrail.reader.ui.main
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Inventory2
@@ -44,14 +46,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -71,6 +79,7 @@ import app.papertrail.reader.ui.eink.EinkPopupMenu
 import app.papertrail.reader.ui.eink.EinkWhite
 import app.papertrail.reader.ui.eink.PapertrailTheme
 import app.papertrail.reader.ui.eink.einkPressHighlight
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.flowOf
 
 @Composable
@@ -87,6 +96,7 @@ fun MainScreen(
     uiState = uiState,
     articles = articles,
     onLocationSelected = viewModel::selectLocation,
+    onShowViewedFeedItemsChange = viewModel::setShowViewedFeedItems,
     onRefresh = viewModel::refresh,
     onArticleClick = onArticleClick,
     onAccountClick = onAccountClick,
@@ -100,6 +110,7 @@ internal fun MainContent(
   uiState: MainUiState,
   articles: LazyPagingItems<Article>,
   onLocationSelected: (ArticleLocation) -> Unit,
+  onShowViewedFeedItemsChange: (Boolean) -> Unit,
   onRefresh: () -> Unit,
   onArticleClick: (String) -> Unit,
   onAccountClick: () -> Unit,
@@ -111,8 +122,10 @@ internal fun MainContent(
     bottomBar = {
       MainBottomBar(
         selectedLocation = uiState.selectedLocation,
+        showViewedFeedItems = uiState.showViewedFeedItems,
         isRefreshing = uiState.isRefreshing,
         onLocationSelected = onLocationSelected,
+        onShowViewedFeedItemsChange = onShowViewedFeedItemsChange,
         onRefresh = onRefresh,
         onAccountClick = onAccountClick,
         accountEmail = accountEmail,
@@ -168,10 +181,102 @@ internal fun MainContent(
 }
 
 @Composable
+private fun UnreadOnlyMenuItem(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+  val interactionSource = remember { MutableInteractionSource() }
+  val pressed by interactionSource.collectIsPressedAsState()
+  val contentColor = if (pressed) EinkWhite else EinkBlack
+
+  Row(
+    modifier = Modifier
+      .defaultMinSize(minWidth = 240.dp)
+      .fillMaxWidth()
+      .heightIn(min = 56.dp)
+      .einkPressHighlight(pressed = pressed)
+      .toggleable(
+        value = checked,
+        interactionSource = interactionSource,
+        indication = null,
+        role = Role.Switch,
+        onValueChange = onCheckedChange,
+      )
+      .padding(horizontal = 16.dp, vertical = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(
+      text = stringResource(R.string.unread_only),
+      color = contentColor,
+      style = MaterialTheme.typography.bodyLarge,
+      modifier = Modifier.weight(1f),
+    )
+    EinkSwitch(
+      checked = checked,
+      contentColor = contentColor,
+      pressed = pressed,
+      modifier = Modifier.padding(start = 16.dp),
+    )
+  }
+}
+
+/** A binary switch with immediate state changes and no animation (ADR-0012). */
+@Composable
+private fun EinkSwitch(
+  checked: Boolean,
+  contentColor: Color,
+  pressed: Boolean,
+  modifier: Modifier = Modifier,
+) {
+  Canvas(modifier = modifier.size(width = 44.dp, height = 26.dp)) {
+    val trackColor = if (pressed) EinkBlack else EinkWhite
+    val strokeWidth = 2.dp.toPx()
+    val thumbRadius = 9.dp.toPx()
+    val thumbInset = 4.dp.toPx()
+    val cornerRadius = CornerRadius(size.height / 2)
+    val centerY = size.height / 2
+    val centerX = if (checked) {
+      size.width - thumbInset - thumbRadius
+    } else {
+      thumbInset + thumbRadius
+    }
+
+    drawRoundRect(
+      color = trackColor,
+      topLeft = Offset.Zero,
+      size = size,
+      cornerRadius = cornerRadius,
+    )
+    drawRoundRect(
+      color = contentColor,
+      topLeft = Offset(strokeWidth / 2, strokeWidth / 2),
+      size = Size(
+        width = size.width - strokeWidth,
+        height = size.height - strokeWidth,
+      ),
+      cornerRadius = cornerRadius,
+      style = Stroke(width = strokeWidth),
+    )
+    drawCircle(
+      color = if (checked) contentColor else trackColor,
+      radius = thumbRadius,
+      center = Offset(centerX, centerY),
+    )
+    if (!checked) {
+      drawCircle(
+        color = contentColor,
+        radius = thumbRadius - strokeWidth / 2,
+        center = Offset(centerX, centerY),
+        style = Stroke(width = strokeWidth),
+      )
+    }
+  }
+}
+
+@Composable
 private fun MainBottomBar(
   selectedLocation: ArticleLocation,
+  showViewedFeedItems: Boolean,
   isRefreshing: Boolean,
   onLocationSelected: (ArticleLocation) -> Unit,
+  onShowViewedFeedItemsChange: (Boolean) -> Unit,
   onRefresh: () -> Unit,
   onAccountClick: () -> Unit,
   accountEmail: String?,
@@ -197,15 +302,6 @@ private fun MainBottomBar(
         onLocationSelected = onLocationSelected,
         modifier = Modifier.weight(1f),
       )
-      EinkIconButton(
-        imageVector = Icons.Outlined.Refresh,
-        contentDescription = stringResource(
-          if (isRefreshing) R.string.refreshing else R.string.refresh,
-        ),
-        onClick = onRefresh,
-        enabled = !isRefreshing,
-        modifier = Modifier.size(48.dp),
-      )
       Box {
         EinkIconButton(
           imageVector = Icons.Outlined.MoreVert,
@@ -217,14 +313,50 @@ private fun MainBottomBar(
           expanded = menuExpanded,
           onDismissRequest = { menuExpanded = false },
         ) {
+          if (selectedLocation == ArticleLocation.FEED) {
+            UnreadOnlyMenuItem(
+              checked = !showViewedFeedItems,
+              onCheckedChange = { unreadOnly ->
+                onShowViewedFeedItemsChange(!unreadOnly)
+              },
+            )
+          }
+          DropdownMenuItem(
+            text = {
+              Text(
+                text = stringResource(
+                  if (isRefreshing) R.string.refreshing else R.string.refresh,
+                ),
+                style = MaterialTheme.typography.bodyLarge,
+              )
+            },
+            onClick = {
+              menuExpanded = false
+              onRefresh()
+            },
+            enabled = !isRefreshing,
+            modifier = Modifier
+              .defaultMinSize(minWidth = 240.dp)
+              .heightIn(min = 56.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+          )
+          HorizontalDivider(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            thickness = 1.dp,
+            color = EinkBlack,
+          )
           DropdownMenuItem(
             text = {
               Column {
-                Text(text = stringResource(R.string.account))
+                Text(
+                  text = stringResource(R.string.account),
+                  style = MaterialTheme.typography.bodyLarge,
+                  fontWeight = FontWeight.Bold,
+                )
                 accountEmail?.takeIf { it.isNotBlank() }?.let { email ->
                   Text(
                     text = email,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                   )
@@ -235,7 +367,10 @@ private fun MainBottomBar(
               menuExpanded = false
               onAccountClick()
             },
-            modifier = Modifier.heightIn(min = 56.dp),
+            modifier = Modifier
+              .defaultMinSize(minWidth = 240.dp)
+              .heightIn(min = 56.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
           )
         }
       }
@@ -243,7 +378,7 @@ private fun MainBottomBar(
   }
 }
 
-// Four 112dp tabs plus three 2dp gaps, measured after the trailing actions.
+// Minimum width for four 112dp tabs plus three 2dp gaps.
 private val fullLocationTabsMinWidth = 454.dp
 private val selectionUnderlineGap = 4.dp
 private val selectionUnderlineHeight = 2.dp
@@ -333,7 +468,7 @@ private fun LocationDropdownTrigger(
       modifier = Modifier.fillMaxWidth(),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      LocationLabel(
+      IconLabel(
         icon = location.icon(),
         label = location.displayName(),
         contentColor = contentColor,
@@ -397,7 +532,7 @@ private fun LocationTab(
       .padding(horizontal = 2.dp, vertical = 4.dp),
     contentAlignment = Alignment.Center,
   ) {
-    LocationLabel(
+    IconLabel(
       icon = icon,
       label = label,
       contentColor = contentColor,
@@ -408,7 +543,7 @@ private fun LocationTab(
 }
 
 @Composable
-private fun LocationLabel(
+private fun IconLabel(
   icon: ImageVector,
   label: String,
   contentColor: Color,
@@ -564,14 +699,24 @@ private fun ArticleRow(article: Article, onClick: () -> Unit) {
       .padding(horizontal = 16.dp, vertical = 16.dp),
     verticalArrangement = Arrangement.Center,
   ) {
-    Text(
-      text = article.title,
-      color = contentColor,
-      style = MaterialTheme.typography.titleLarge,
-      maxLines = 2,
-      overflow = TextOverflow.Ellipsis,
+    Row(
       modifier = Modifier.fillMaxWidth(),
-    )
+      verticalAlignment = Alignment.Top,
+    ) {
+      Text(
+        text = article.title,
+        color = contentColor,
+        style = MaterialTheme.typography.titleLarge,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f),
+      )
+      ReadingProgressIndicator(
+        progress = article.readingProgress ?: 0.0,
+        contentColor = contentColor,
+        modifier = Modifier.padding(start = 8.dp, top = 2.dp),
+      )
+    }
     Row(
       modifier = Modifier
         .fillMaxWidth()
@@ -600,6 +745,38 @@ private fun ArticleRow(article: Article, onClick: () -> Unit) {
         maxLines = 1,
       )
     }
+  }
+}
+
+@Composable
+private fun ReadingProgressIndicator(
+  progress: Double,
+  contentColor: Color,
+  modifier: Modifier = Modifier,
+) {
+  val normalizedProgress = progress.coerceIn(0.0, 1.0)
+  Icon(
+    painter = painterResource(clockLoaderIcon(normalizedProgress)),
+    contentDescription = stringResource(
+      R.string.reading_progress,
+      (normalizedProgress * 100).roundToInt(),
+    ),
+    tint = contentColor,
+    modifier = modifier.size(24.dp),
+  )
+}
+
+internal fun clockLoaderIcon(progress: Double): Int {
+  val normalizedProgress = progress.coerceIn(0.0, 1.0)
+  return when {
+    normalizedProgress <= 0.0 -> R.drawable.clock_loader_0
+    normalizedProgress < 0.15 -> R.drawable.clock_loader_10
+    normalizedProgress < 0.30 -> R.drawable.clock_loader_20
+    normalizedProgress < 0.50 -> R.drawable.clock_loader_40
+    normalizedProgress < 0.70 -> R.drawable.clock_loader_60
+    normalizedProgress < 0.85 -> R.drawable.clock_loader_80
+    normalizedProgress < 0.95 -> R.drawable.clock_loader_90
+    else -> R.drawable.clock_loader_100
   }
 }
 
@@ -697,6 +874,7 @@ fun MainScreenPreview() {
       uiState = MainUiState(selectedLocation = ArticleLocation.INBOX),
       articles = articles,
       onLocationSelected = {},
+      onShowViewedFeedItemsChange = {},
       onRefresh = {},
       onArticleClick = {},
       onAccountClick = {},

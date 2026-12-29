@@ -10,9 +10,15 @@ class FakeArticleRepository(
   private val htmlById: Map<String, String> = SampleArticles.htmlById,
 ) : ArticleRepository {
 
-  override fun observeArticles(location: ArticleLocation): Flow<PagingData<Article>> = flowOf(
+  override fun observeArticles(
+    location: ArticleLocation,
+    includeViewed: Boolean,
+  ): Flow<PagingData<Article>> = flowOf(
     PagingData.from(
-      articles.filter { it.location == location }.sortedWith(ARTICLE_ORDER),
+      articles.filter { article ->
+        article.location == location &&
+          (includeViewed || location != ArticleLocation.FEED || !article.isViewed)
+      }.sortedWith(ARTICLE_ORDER),
     ),
   )
 

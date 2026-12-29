@@ -42,6 +42,7 @@ fun ArticleListItem.toDomain(): Article = Article(
   readingTimeMinutes = readingTimeMinutes ?: 0,
   location = ArticleLocation.fromApiValue(location) ?: ArticleLocation.INBOX,
   savedAt = savedAtEpoch.toIsoTimestamp(),
+  readingProgress = readingProgress,
 )
 
 fun Article.toEntity(

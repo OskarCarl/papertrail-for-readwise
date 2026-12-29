@@ -8,6 +8,7 @@ import app.papertrail.reader.data.ArticleLocation
 import app.papertrail.reader.data.ArticleRepository
 import app.papertrail.reader.data.FakeArticleRepository
 import app.papertrail.reader.data.SampleArticles
+import app.papertrail.reader.data.isViewed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -59,12 +60,77 @@ class MainViewModelTest {
       viewModel.selectLocation(location)
       advanceUntilIdle()
 
-      val expected = SampleArticles.all.filter { it.location == location }
+      val expected = SampleArticles.all.filter { article ->
+        article.location == location &&
+          (location != ArticleLocation.FEED || !article.isViewed)
+      }
       val articles = viewModel.articles.take(1).asSnapshot()
       assertEquals(location, viewModel.uiState.value.selectedLocation)
       assertEquals(expected.map { it.id }.toSet(), articles.map { it.id }.toSet())
       assertTrue(articles.all { it.location == location })
     }
+  }
+
+  @Test
+  fun feedHidesViewedItemsByDefaultAndShowsThemWhenEnabled() = runTest(dispatcher) {
+    val feedArticles = listOf(
+      feedArticle("null", null),
+      feedArticle("zero", 0.0),
+      feedArticle("threshold", 0.01),
+      feedArticle("viewed", 0.010_001),
+      feedArticle("complete", 1.0),
+    )
+    val viewModel = MainViewModel(FakeArticleRepository(feedArticles), SavedStateHandle())
+    viewModel.selectLocation(ArticleLocation.FEED)
+    advanceUntilIdle()
+
+    assertFalse(viewModel.uiState.value.showViewedFeedItems)
+    assertEquals(
+      setOf("null", "zero", "threshold"),
+      viewModel.articles.take(1).asSnapshot().map { it.id }.toSet(),
+    )
+
+    viewModel.setShowViewedFeedItems(true)
+    advanceUntilIdle()
+
+    assertTrue(viewModel.uiState.value.showViewedFeedItems)
+    assertEquals(
+      feedArticles.map { it.id }.toSet(),
+      viewModel.articles.take(1).asSnapshot().map { it.id }.toSet(),
+    )
+  }
+
+  @Test
+  fun viewedFilterDoesNotApplyToOtherLists() = runTest(dispatcher) {
+    val viewedInboxArticle = SampleArticles.all.first().copy(readingProgress = 0.5)
+    val viewModel = MainViewModel(
+      FakeArticleRepository(listOf(viewedInboxArticle)),
+      SavedStateHandle(),
+    )
+    advanceUntilIdle()
+
+    assertFalse(viewModel.uiState.value.showViewedFeedItems)
+    assertEquals(
+      listOf(viewedInboxArticle.id),
+      viewModel.articles.take(1).asSnapshot().map { it.id },
+    )
+  }
+
+  @Test
+  fun showViewedFeedItemsIsSavedAndRestored() = runTest(dispatcher) {
+    val savedStateHandle = SavedStateHandle()
+    val viewModel = MainViewModel(FakeArticleRepository(), savedStateHandle)
+    viewModel.setShowViewedFeedItems(true)
+
+    assertEquals(
+      true,
+      savedStateHandle.get<Boolean>(MainViewModel.SHOW_VIEWED_FEED_ITEMS_KEY),
+    )
+
+    val restoredViewModel = MainViewModel(FakeArticleRepository(), savedStateHandle)
+    advanceUntilIdle()
+
+    assertTrue(restoredViewModel.uiState.value.showViewedFeedItems)
   }
 
   @Test
@@ -125,13 +191,28 @@ class MainViewModelTest {
     assertTrue(viewModel.uiState.value.refreshFailed)
   }
 
+  private fun feedArticle(id: String, readingProgress: Double?) = SampleArticles.all.first().copy(
+    id = id,
+    location = ArticleLocation.FEED,
+    readingProgress = readingProgress,
+  )
+
   private class RecordingArticleRepository(private val articles: List<Article>) :
     ArticleRepository {
     var refreshCount = 0
     var refreshError: Exception? = null
 
-    override fun observeArticles(location: ArticleLocation): Flow<PagingData<Article>> =
-      flowOf(PagingData.from(articles.filter { it.location == location }))
+    override fun observeArticles(
+      location: ArticleLocation,
+      includeViewed: Boolean,
+    ): Flow<PagingData<Article>> = flowOf(
+      PagingData.from(
+        articles.filter { article ->
+          article.location == location &&
+            (includeViewed || location != ArticleLocation.FEED || !article.isViewed)
+        },
+      ),
+    )
 
     override fun observeArticle(id: String): Flow<Article?> =
       flowOf(articles.firstOrNull { it.id == id })

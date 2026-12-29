@@ -20,6 +20,7 @@ object SampleArticles {
         sourceUrl = "https://example.com/slower-mornings",
         siteName = "Example Site",
         wordCount = 1200,
+        readingProgress = 0.25,
         summary = "A practical guide to building a calmer morning routine around reading.",
         savedAt = "2026-12-20T08:00:00Z",
       ),
@@ -150,6 +151,7 @@ object SampleArticles {
         sourceUrl = "https://example.com/small-screens",
         siteName = "Feed Frontier",
         wordCount = 2000,
+        readingProgress = 0.4,
         savedAt = "2026-12-26T07:00:00Z",
       ),
       htmlContent = sampleHtml(

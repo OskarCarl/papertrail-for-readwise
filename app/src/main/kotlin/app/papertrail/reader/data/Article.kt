@@ -31,6 +31,10 @@ data class Article(
   val parentId: String? = null,
 )
 
+/** Feed items are treated as viewed once reading progress exceeds 1%. */
+val Article.isViewed: Boolean
+  get() = readingProgress?.let { it > 0.01 } == true
+
 /** Reader locations represented in the Main View (ADR-0001 and ADR-0009). */
 enum class ArticleLocation(val apiValue: String) {
   INBOX("new"),

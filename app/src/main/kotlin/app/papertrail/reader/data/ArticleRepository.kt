@@ -5,7 +5,10 @@ import kotlinx.coroutines.flow.Flow
 
 /** Offline-first article data source; Reader API synchronization is not wired yet. */
 interface ArticleRepository {
-  fun observeArticles(location: ArticleLocation): Flow<PagingData<Article>>
+  fun observeArticles(
+    location: ArticleLocation,
+    includeViewed: Boolean = true,
+  ): Flow<PagingData<Article>>
 
   fun observeArticle(id: String): Flow<Article?>
 

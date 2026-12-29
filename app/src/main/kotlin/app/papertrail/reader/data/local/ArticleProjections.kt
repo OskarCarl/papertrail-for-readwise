@@ -8,6 +8,7 @@ data class ArticleListItem(
   val readingTimeMinutes: Int?,
   val location: String,
   val savedAtEpoch: Long?,
+  val readingProgress: Double?,
 )
 
 /** Minimal rows needed to reconcile Room bookkeeping with files on disk. */

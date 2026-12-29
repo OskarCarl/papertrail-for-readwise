@@ -83,6 +83,7 @@ ADRs are ordered so that later ADRs reference earlier ones. ADR-0001 is a pure o
 | [0013](0013-image-processing-settings.md) | Image Processing Settings Page | accepted |
 | [0021](0021-reader-view-image-loading.md) | Reader View Image Pre-fetching and Placeholders | accepted |
 | [0024](0024-reader-view-rendering.md) | Reader View Rendering | accepted |
+| [0034](0034-contextual-quick-settings-main-view.md) | Contextual Quick Settings in the Main View Menu | accepted |
 
 ### WebView
 

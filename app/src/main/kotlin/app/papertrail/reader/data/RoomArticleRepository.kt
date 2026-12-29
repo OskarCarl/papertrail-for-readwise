@@ -38,10 +38,12 @@ class RoomArticleRepository(
 
   private val mutationMutex = Mutex()
 
-  override fun observeArticles(location: ArticleLocation): Flow<PagingData<Article>> =
-    Pager(config = pagingConfig) {
-      articleDao.pagingByLocation(location.apiValue)
-    }.flow.map { pagingData -> pagingData.map { item -> item.toDomain() } }
+  override fun observeArticles(
+    location: ArticleLocation,
+    includeViewed: Boolean,
+  ): Flow<PagingData<Article>> = Pager(config = pagingConfig) {
+    articleDao.pagingByLocation(location.apiValue, includeViewed)
+  }.flow.map { pagingData -> pagingData.map { item -> item.toDomain() } }
 
   override fun observeArticle(id: String): Flow<Article?> =
     articleDao.observeById(id).map { entity -> entity?.toDomain() }

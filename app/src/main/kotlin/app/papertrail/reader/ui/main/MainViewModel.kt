@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 
 data class MainUiState(
   val selectedLocation: ArticleLocation = ArticleLocation.INBOX,
+  val showViewedFeedItems: Boolean = false,
   val isRefreshing: Boolean = false,
   val refreshFailed: Boolean = false,
 )
@@ -39,32 +40,53 @@ class MainViewModel(
       ?.let(ArticleLocation::fromApiValue)
       ?: ArticleLocation.INBOX,
   )
+  private val showViewedFeedItems = MutableStateFlow(
+    savedStateHandle.get<Boolean>(SHOW_VIEWED_FEED_ITEMS_KEY) ?: false,
+  )
   private val isRefreshing = MutableStateFlow(false)
   private val refreshFailed = MutableStateFlow(false)
 
-  val articles: Flow<PagingData<Article>> = selectedLocation
-    .flatMapLatest { location -> articleRepository.observeArticles(location) }
+  val articles: Flow<PagingData<Article>> = combine(
+    selectedLocation,
+    showViewedFeedItems,
+  ) { location, showViewed -> location to showViewed }
+    .flatMapLatest { (location, showViewed) ->
+      articleRepository.observeArticles(
+        location = location,
+        includeViewed = showViewed || location != ArticleLocation.FEED,
+      )
+    }
     .cachedIn(viewModelScope)
 
   val uiState: StateFlow<MainUiState> = combine(
     selectedLocation,
+    showViewedFeedItems,
     isRefreshing,
     refreshFailed,
-  ) { location, refreshing, failed ->
+  ) { location, showViewed, refreshing, failed ->
     MainUiState(
       selectedLocation = location,
+      showViewedFeedItems = showViewed,
       isRefreshing = refreshing,
       refreshFailed = failed,
     )
   }.stateIn(
     scope = viewModelScope,
     started = SharingStarted.Eagerly,
-    initialValue = MainUiState(selectedLocation = selectedLocation.value),
+    initialValue = MainUiState(
+      selectedLocation = selectedLocation.value,
+      showViewedFeedItems = showViewedFeedItems.value,
+    ),
   )
 
   fun selectLocation(location: ArticleLocation) {
     savedStateHandle[SELECTED_LOCATION_KEY] = location.apiValue
     selectedLocation.value = location
+  }
+
+  fun setShowViewedFeedItems(show: Boolean) {
+    savedStateHandle[SHOW_VIEWED_FEED_ITEMS_KEY] = show
+    showViewedFeedItems.value = show
   }
 
   fun refresh() {
@@ -86,6 +108,7 @@ class MainViewModel(
 
   companion object {
     internal const val SELECTED_LOCATION_KEY = "selected_location"
+    internal const val SHOW_VIEWED_FEED_ITEMS_KEY = "show_viewed_feed_items"
 
     fun factory(articleRepository: ArticleRepository) = viewModelFactory {
       initializer {
