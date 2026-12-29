@@ -1,5 +1,6 @@
 package app.papertrail.reader.auth
 
+import app.papertrail.reader.auth.model.AccountProfile
 import app.papertrail.reader.auth.model.OAuthClientRegistration
 import app.papertrail.reader.auth.model.OAuthTokens
 
@@ -21,4 +22,7 @@ interface OAuthOperations {
     refreshToken: String,
     registration: OAuthClientRegistration,
   ): OAuthTokens
+
+  /** Returns the verified OIDC identity and, when available, legacy profile details. */
+  suspend fun fetchAccountProfile(accessToken: String, endpoints: OAuthEndpoints): AccountProfile
 }
