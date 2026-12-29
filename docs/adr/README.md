@@ -93,3 +93,4 @@ ADRs are ordered so that later ADRs reference earlier ones. ADR-0001 is a pure o
 | [0020](0020-offline-save-queuing.md) | Offline Save Queuing | accepted |
 | [0023](0023-secure-pre-fetching.md) | Secure Pre-fetching of Untrusted Web Content | accepted |
 | [0025](0025-logout-account-data-lifecycle.md) | Logout and Account Data Lifecycle | accepted |
+| [0031](0031-eink-control-styling.md) | E-ink Control Styling and Persistent Indicators | accepted |
