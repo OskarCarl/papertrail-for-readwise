@@ -12,6 +12,14 @@ Each ADR follows the format popularized by Michael Nygard:
 - **Decision:** What did we decide?
 - **Consequences:** What are the trade-offs?
 
+### Conciseness
+
+Keep ADRs concise — around one page when practical — without omitting the decision, material trade-offs, or required cross-references.
+
+- Use short paragraphs and bullets, and state each rationale only once.
+- Limit **Context** to why the decision is needed, **Decision** to choices and constraints, **Consequences** to material trade-offs, and **Alternatives** to realistic options with brief rationales.
+- Move detailed schemas, implementation steps, and test plans to linked documents unless they are essential to understand or verify the decision.
+
 ## Acceptance Policy
 
 New ADRs are created with status **proposed**. An ADR must only be changed to **accepted** when a **maintainer** explicitly approves it. Do not mark an ADR as accepted on your own initiative — even if the decision seems uncontroversial or well-researched. Maintainers review and accept ADRs.
