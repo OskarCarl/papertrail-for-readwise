@@ -37,6 +37,7 @@ object MainRoute : NavKey
 @Composable
 fun PapertrailApp(authRepository: AuthRepository, articleRepository: ArticleRepository) {
   val authState by authRepository.state.collectAsStateWithLifecycle()
+  val logoutFailed by authRepository.logoutFailed.collectAsStateWithLifecycle()
   val backStack = rememberNavBackStack(LoginRoute)
   val scope = rememberCoroutineScope()
   // Required order: the ViewModel decorator depends on the SaveableStateHolder
@@ -86,6 +87,8 @@ fun PapertrailApp(authRepository: AuthRepository, articleRepository: ArticleRepo
           MainScreen(
             viewModel = viewModel,
             onLogout = { scope.launch { authRepository.logout() } },
+            logoutFailed = logoutFailed,
+            onLogoutErrorDismiss = authRepository::dismissLogoutError,
             // Reader navigation will be connected with the Reader View.
             onArticleClick = {},
           )

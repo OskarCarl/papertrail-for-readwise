@@ -1,16 +1,39 @@
 package app.papertrail.reader.data
 
+import androidx.paging.PagingData
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
-/** Temporary in-memory repository used until Room and Reader API sync are added. */
-class FakeArticleRepository(private val articles: List<Article> = SampleArticles.all) :
-  ArticleRepository {
+/** In-memory fixture repository for previews and ViewModel tests. */
+class FakeArticleRepository(
+  private val articles: List<Article> = SampleArticles.all,
+  private val htmlById: Map<String, String> = SampleArticles.htmlById,
+) : ArticleRepository {
 
-  override fun observeArticles(location: ArticleLocation): Flow<List<Article>> =
-    flowOf(articles.filter { it.location == location })
+  override fun observeArticles(location: ArticleLocation): Flow<PagingData<Article>> = flowOf(
+    PagingData.from(
+      articles.filter { it.location == location }.sortedWith(ARTICLE_ORDER),
+    ),
+  )
+
+  override fun observeArticle(id: String): Flow<Article?> =
+    flowOf(articles.firstOrNull { it.id == id })
+
+  override suspend fun getArticle(id: String): Article? = articles.firstOrNull { it.id == id }
+
+  override suspend fun getArticleHtml(id: String): String? = htmlById[id]
 
   override suspend fun refresh() {
     // Deterministic fixtures do not change; the real repository will sync here.
+  }
+
+  override suspend fun clearCache() {
+    // Preview fixtures are immutable and contain no account data.
+  }
+
+  private companion object {
+    val ARTICLE_ORDER = compareByDescending<Article> { article ->
+      article.savedAt.toEpochMillis() ?: Long.MIN_VALUE
+    }.thenByDescending { article -> article.id }
   }
 }

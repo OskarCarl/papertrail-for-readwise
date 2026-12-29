@@ -27,9 +27,9 @@ data class OAuthEndpoints(val authorization: String, val token: String, val regi
  * registration, token exchange and refresh. Mirrors poc/auth.py and
  * docs/API_KNOWLEDGE.md.
  */
-class OAuthClient(private val http: HttpClient) {
+class OAuthClient(private val http: HttpClient) : OAuthOperations {
 
-  suspend fun discover(): OAuthEndpoints {
+  override suspend fun discover(): OAuthEndpoints {
     val doc: DiscoveryDocument = http.get(DISCOVERY_URL).body()
     return OAuthEndpoints(
       authorization = doc.authorizationEndpoint,
@@ -38,7 +38,7 @@ class OAuthClient(private val http: HttpClient) {
     )
   }
 
-  suspend fun registerClient(registrationEndpoint: String): OAuthClientRegistration {
+  override suspend fun registerClient(registrationEndpoint: String): OAuthClientRegistration {
     val response: RegistrationResponse = http.post(registrationEndpoint) {
       contentType(ContentType.Application.Json)
       setBody(
@@ -53,7 +53,7 @@ class OAuthClient(private val http: HttpClient) {
     return OAuthClientRegistration(response.clientId, response.clientSecret)
   }
 
-  suspend fun exchangeCode(
+  override suspend fun exchangeCode(
     tokenEndpoint: String,
     code: String,
     verifier: String,
@@ -65,7 +65,7 @@ class OAuthClient(private val http: HttpClient) {
     append("code_verifier", verifier)
   }
 
-  suspend fun refreshTokens(
+  override suspend fun refreshTokens(
     tokenEndpoint: String,
     refreshToken: String,
     registration: OAuthClientRegistration,

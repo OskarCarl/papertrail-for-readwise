@@ -2,14 +2,31 @@ package app.papertrail.reader
 
 import android.app.Application
 import app.papertrail.reader.di.AppContainer
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class PapertrailApplication : Application() {
 
   lateinit var container: AppContainer
     private set
 
+  private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
   override fun onCreate() {
     super.onCreate()
     container = AppContainer(this)
+    // Cache reconciliation is best-effort; a damaged cache must not crash app launch.
+    applicationScope.launch {
+      try {
+        container.articleRepository.refresh()
+      } catch (e: CancellationException) {
+        throw e
+      } catch (_: Exception) {
+        // The user can retry from the Main View. Do not log paths or account data (ADR-0006).
+      }
+    }
   }
 }

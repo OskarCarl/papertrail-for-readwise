@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Inventory2
@@ -57,30 +57,43 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.paging.LoadState
+import androidx.paging.PagingData
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
 import app.papertrail.reader.R
 import app.papertrail.reader.data.Article
 import app.papertrail.reader.data.ArticleLocation
 import app.papertrail.reader.data.SampleArticles
 import app.papertrail.reader.ui.eink.EinkBlack
+import app.papertrail.reader.ui.eink.EinkButton
 import app.papertrail.reader.ui.eink.EinkPopupMenu
 import app.papertrail.reader.ui.eink.EinkWhite
 import app.papertrail.reader.ui.eink.PapertrailTheme
 import app.papertrail.reader.ui.eink.einkPressHighlight
+import kotlinx.coroutines.flow.flowOf
 
 @Composable
 fun MainScreen(
   viewModel: MainViewModel,
   onLogout: () -> Unit = {},
+  logoutFailed: Boolean = false,
+  onLogoutErrorDismiss: () -> Unit = {},
   onArticleClick: (String) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val articles = viewModel.articles.collectAsLazyPagingItems()
   MainContent(
     uiState = uiState,
+    articles = articles,
     onLocationSelected = viewModel::selectLocation,
     onRefresh = viewModel::refresh,
     onArticleClick = onArticleClick,
     onLogout = onLogout,
+    logoutFailed = logoutFailed,
+    onLogoutErrorDismiss = onLogoutErrorDismiss,
     modifier = modifier,
   )
 }
@@ -88,10 +101,13 @@ fun MainScreen(
 @Composable
 internal fun MainContent(
   uiState: MainUiState,
+  articles: LazyPagingItems<Article>,
   onLocationSelected: (ArticleLocation) -> Unit,
   onRefresh: () -> Unit,
   onArticleClick: (String) -> Unit,
   onLogout: () -> Unit,
+  logoutFailed: Boolean = false,
+  onLogoutErrorDismiss: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   Scaffold(
@@ -111,6 +127,37 @@ internal fun MainContent(
         .fillMaxSize()
         .padding(innerPadding),
     ) {
+      if (logoutFailed) {
+        Column(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        ) {
+          Text(
+            text = stringResource(R.string.logout_error),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+          )
+          EinkButton(
+            text = stringResource(R.string.dismiss),
+            onClick = onLogoutErrorDismiss,
+            modifier = Modifier
+              .align(Alignment.End)
+              .padding(top = 8.dp),
+          )
+        }
+        HorizontalDivider(thickness = 1.dp, color = EinkBlack)
+      }
+      if (uiState.refreshFailed) {
+        Text(
+          text = stringResource(R.string.refresh_error),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.error,
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+      }
       if (uiState.isRefreshing) {
         Text(
           text = stringResource(R.string.refreshing),
@@ -120,15 +167,25 @@ internal fun MainContent(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         )
       }
+      val refreshState = articles.loadState.refresh
       when {
-        uiState.isLoading -> ListMessage(stringResource(R.string.loading_articles))
+        refreshState is LoadState.Loading && articles.itemCount == 0 ->
+          ListMessage(stringResource(R.string.loading_articles))
 
-        uiState.articles.isEmpty() -> ListMessage(stringResource(R.string.no_articles))
+        refreshState is LoadState.Error && articles.itemCount == 0 ->
+          ListErrorMessage(onRetry = articles::retry)
 
-        else -> ArticleList(
-          articles = uiState.articles,
-          onArticleClick = onArticleClick,
-        )
+        articles.itemCount == 0 -> ListMessage(stringResource(R.string.no_articles))
+
+        else -> {
+          if (refreshState is LoadState.Error) {
+            PagingErrorRow(onRetry = articles::retry)
+          }
+          ArticleList(
+            articles = articles,
+            onArticleClick = onArticleClick,
+          )
+        }
       }
     }
   }
@@ -455,22 +512,44 @@ private fun EinkIconButton(
 }
 
 @Composable
-private fun ArticleList(articles: List<Article>, onArticleClick: (String) -> Unit) {
+private fun ArticleList(articles: LazyPagingItems<Article>, onArticleClick: (String) -> Unit) {
   LazyColumn(
     modifier = Modifier.fillMaxSize(),
     contentPadding = PaddingValues(bottom = 16.dp),
   ) {
-    itemsIndexed(items = articles, key = { _, article -> article.id }) { index, article ->
-      ArticleRow(
-        article = article,
-        onClick = { onArticleClick(article.id) },
-      )
-      if (index < articles.lastIndex) {
+    items(
+      count = articles.itemCount,
+      key = articles.itemKey { article -> article.id },
+    ) { index ->
+      articles[index]?.let { article ->
+        ArticleRow(
+          article = article,
+          onClick = { onArticleClick(article.id) },
+        )
+      }
+      if (index < articles.itemCount - 1) {
         HorizontalDivider(
           modifier = Modifier.padding(horizontal = 16.dp),
           thickness = 1.dp,
           color = EinkBlack,
         )
+      }
+    }
+    if (articles.loadState.append is LoadState.Loading) {
+      item {
+        Text(
+          text = stringResource(R.string.loading_articles),
+          style = MaterialTheme.typography.bodyLarge,
+          textAlign = TextAlign.Center,
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        )
+      }
+    }
+    if (articles.loadState.append is LoadState.Error) {
+      item {
+        PagingErrorRow(onRetry = articles::retry)
       }
     }
   }
@@ -551,6 +630,54 @@ private fun ListMessage(message: String) {
   }
 }
 
+@Composable
+private fun ListErrorMessage(onRetry: () -> Unit) {
+  Box(
+    modifier = Modifier
+      .fillMaxSize()
+      .padding(32.dp),
+    contentAlignment = Alignment.Center,
+  ) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+      Text(
+        text = stringResource(R.string.article_list_error),
+        style = MaterialTheme.typography.bodyLarge,
+        textAlign = TextAlign.Center,
+      )
+      EinkIconButton(
+        imageVector = Icons.Outlined.Refresh,
+        contentDescription = stringResource(R.string.retry),
+        onClick = onRetry,
+        modifier = Modifier
+          .padding(top = 16.dp)
+          .size(56.dp),
+      )
+    }
+  }
+}
+
+@Composable
+private fun PagingErrorRow(onRetry: () -> Unit) {
+  Row(
+    modifier = Modifier
+      .fillMaxWidth()
+      .padding(start = 16.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(
+      text = stringResource(R.string.article_list_error),
+      style = MaterialTheme.typography.bodyLarge,
+      modifier = Modifier.weight(1f),
+    )
+    EinkIconButton(
+      imageVector = Icons.Outlined.Refresh,
+      contentDescription = stringResource(R.string.retry),
+      onClick = onRetry,
+      modifier = Modifier.size(56.dp),
+    )
+  }
+}
+
 private fun ArticleLocation.icon(): ImageVector = when (this) {
   ArticleLocation.INBOX -> Icons.Outlined.Inbox
   ArticleLocation.LATER -> Icons.Outlined.Schedule
@@ -571,13 +698,15 @@ private fun ArticleLocation.displayName(): String = stringResource(
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 fun MainScreenPreview() {
+  val articles = remember {
+    flowOf(
+      PagingData.from(SampleArticles.all.filter { it.location == ArticleLocation.INBOX }),
+    )
+  }.collectAsLazyPagingItems()
   PapertrailTheme {
     MainContent(
-      uiState = MainUiState(
-        selectedLocation = ArticleLocation.INBOX,
-        articles = SampleArticles.all.filter { it.location == ArticleLocation.INBOX },
-        isLoading = false,
-      ),
+      uiState = MainUiState(selectedLocation = ArticleLocation.INBOX),
+      articles = articles,
       onLocationSelected = {},
       onRefresh = {},
       onArticleClick = {},

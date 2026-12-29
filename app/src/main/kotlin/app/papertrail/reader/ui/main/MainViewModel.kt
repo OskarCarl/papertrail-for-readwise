@@ -6,24 +6,26 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
 import app.papertrail.reader.data.Article
 import app.papertrail.reader.data.ArticleLocation
 import app.papertrail.reader.data.ArticleRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class MainUiState(
   val selectedLocation: ArticleLocation = ArticleLocation.INBOX,
-  val articles: List<Article> = emptyList(),
-  val isLoading: Boolean = true,
   val isRefreshing: Boolean = false,
+  val refreshFailed: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -38,24 +40,27 @@ class MainViewModel(
       ?: ArticleLocation.INBOX,
   )
   private val isRefreshing = MutableStateFlow(false)
+  private val refreshFailed = MutableStateFlow(false)
 
-  private val locationAndArticles = selectedLocation.flatMapLatest { location ->
-    articleRepository.observeArticles(location).map { articles -> location to articles }
-  }
+  val articles: Flow<PagingData<Article>> = selectedLocation
+    .flatMapLatest { location -> articleRepository.observeArticles(location) }
+    .cachedIn(viewModelScope)
 
-  val uiState: StateFlow<MainUiState> =
-    combine(locationAndArticles, isRefreshing) { state, refreshing ->
-      MainUiState(
-        selectedLocation = state.first,
-        articles = state.second,
-        isLoading = false,
-        isRefreshing = refreshing,
-      )
-    }.stateIn(
-      scope = viewModelScope,
-      started = SharingStarted.Eagerly,
-      initialValue = MainUiState(selectedLocation = selectedLocation.value),
+  val uiState: StateFlow<MainUiState> = combine(
+    selectedLocation,
+    isRefreshing,
+    refreshFailed,
+  ) { location, refreshing, failed ->
+    MainUiState(
+      selectedLocation = location,
+      isRefreshing = refreshing,
+      refreshFailed = failed,
     )
+  }.stateIn(
+    scope = viewModelScope,
+    started = SharingStarted.Eagerly,
+    initialValue = MainUiState(selectedLocation = selectedLocation.value),
+  )
 
   fun selectLocation(location: ArticleLocation) {
     savedStateHandle[SELECTED_LOCATION_KEY] = location.apiValue
@@ -66,8 +71,13 @@ class MainViewModel(
     if (isRefreshing.value) return
     viewModelScope.launch {
       isRefreshing.value = true
+      refreshFailed.value = false
       try {
         articleRepository.refresh()
+      } catch (e: CancellationException) {
+        throw e
+      } catch (_: Exception) {
+        refreshFailed.value = true
       } finally {
         isRefreshing.value = false
       }

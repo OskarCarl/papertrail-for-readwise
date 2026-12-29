@@ -24,7 +24,7 @@ import kotlinx.serialization.json.Json
  * as of 1.1.0 (see ADR-0030). The prefs file is excluded from Auto Backup
  * (res/xml/backup_rules.xml) because the Keystore key does not survive a restore.
  */
-class TokenStorage(context: Context) {
+class TokenStorage(context: Context) : TokenStore {
 
   private val prefs = context.applicationContext.getSharedPreferences(
     PREFS_NAME,
@@ -34,25 +34,25 @@ class TokenStorage(context: Context) {
   private val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
   @Synchronized
-  fun saveTokens(tokens: OAuthTokens) {
+  override fun saveTokens(tokens: OAuthTokens) {
     prefs.edit().putString(KEY_TOKENS, encrypt(json.encodeToString(tokens))).apply()
   }
 
   @Synchronized
-  fun loadTokens(): OAuthTokens? = load(KEY_TOKENS)
+  override fun loadTokens(): OAuthTokens? = load(KEY_TOKENS)
 
   @Synchronized
-  fun clearTokens() {
+  override fun clearTokens() {
     prefs.edit().remove(KEY_TOKENS).apply()
   }
 
   @Synchronized
-  fun saveClientRegistration(registration: OAuthClientRegistration) {
+  override fun saveClientRegistration(registration: OAuthClientRegistration) {
     prefs.edit().putString(KEY_REGISTRATION, encrypt(json.encodeToString(registration))).apply()
   }
 
   @Synchronized
-  fun loadClientRegistration(): OAuthClientRegistration? = load(KEY_REGISTRATION)
+  override fun loadClientRegistration(): OAuthClientRegistration? = load(KEY_REGISTRATION)
 
   private inline fun <reified T> load(key: String): T? {
     val encrypted = prefs.getString(key, null) ?: return null

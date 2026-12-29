@@ -5,6 +5,7 @@ import app.papertrail.reader.auth.model.AuthState
 import app.papertrail.reader.auth.model.OAuthClientRegistration
 import java.net.URLEncoder
 import java.time.Instant
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,8 +15,9 @@ import kotlinx.coroutines.withContext
 
 /** Hand-rolled OAuth 2.0 + PKCE implementation (ADR-0029), following poc/auth.py. */
 class OAuthAuthRepository(
-  private val tokenStorage: TokenStorage,
-  private val oAuthClient: OAuthClient,
+  private val tokenStorage: TokenStore,
+  private val oAuthClient: OAuthOperations,
+  private val accountDataWipe: AccountDataWipe,
   private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : AuthRepository {
 
@@ -23,6 +25,8 @@ class OAuthAuthRepository(
   override val state: StateFlow<AuthState> = _state.asStateFlow()
   private val _loginInProgress = MutableStateFlow(false)
   override val loginInProgress: StateFlow<Boolean> = _loginInProgress.asStateFlow()
+  private val _logoutFailed = MutableStateFlow(false)
+  override val logoutFailed: StateFlow<Boolean> = _logoutFailed.asStateFlow()
 
   private var cachedEndpoints: OAuthEndpoints? = null
   private var pendingLogin: PendingLogin? = null
@@ -83,19 +87,29 @@ class OAuthAuthRepository(
         _state.value = AuthState.Error("Invalid login callback (state mismatch)")
         return@withContext
       }
-      try {
-        val tokens = oAuthClient.exchangeCode(
+      val tokens = try {
+        oAuthClient.exchangeCode(
           pending.endpoints.token,
           code,
           pending.verifier,
           pending.registration,
         )
-        tokenStorage.saveTokens(tokens)
-        pendingLogin = null
-        _state.value = AuthState.LoggedIn
       } catch (e: Exception) {
         _state.value = AuthState.Error("Token exchange failed: ${e.message}")
+        return@withContext
       }
+      try {
+        // No stable Reader account ID is available yet, so every login is treated as a
+        // potential account switch. This is deliberately conservative for privacy.
+        // TODO(sync): Compare stable Reader account IDs and preserve same-account offline data.
+        accountDataWipe.wipe()
+      } catch (e: Exception) {
+        _state.value = AuthState.Error("Could not clear previous account data: ${e.message}")
+        return@withContext
+      }
+      tokenStorage.saveTokens(tokens)
+      pendingLogin = null
+      _state.value = AuthState.LoggedIn
     } finally {
       _loginInProgress.value = false
     }
@@ -122,11 +136,25 @@ class OAuthAuthRepository(
   }
 
   override suspend fun logout() = withContext(ioDispatcher) {
+    _logoutFailed.value = false
+    try {
+      accountDataWipe.wipe()
+    } catch (e: CancellationException) {
+      throw e
+    } catch (_: Exception) {
+      // Keep the existing session and tokens if private data could not be removed safely.
+      _logoutFailed.value = true
+      return@withContext
+    }
     tokenStorage.clearTokens()
     pendingLogin = null
     _loginInProgress.value = false
     _state.value = AuthState.LoggedOut
     // TODO: best-effort server-side token revocation (ADR-0025).
+  }
+
+  override fun dismissLogoutError() {
+    _logoutFailed.value = false
   }
 
   private suspend fun endpoints(): OAuthEndpoints =

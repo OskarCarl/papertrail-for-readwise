@@ -14,6 +14,9 @@ interface AuthRepository {
   /** True while authorization or callback handling is in progress. */
   val loginInProgress: StateFlow<Boolean>
 
+  /** True when a logout wipe failed; unlike login errors, this does not change [state]. */
+  val logoutFailed: StateFlow<Boolean>
+
   /** Loads any stored session into [state]. Call once at app start. */
   suspend fun restoreSession()
 
@@ -26,8 +29,8 @@ interface AuthRepository {
 
   /**
    * Handles the redirect to app.papertrail.reader://callback: validates the
-   * state parameter, exchanges the authorization code, and stores the tokens.
-   * Updates [state] to [AuthState.LoggedIn] or [AuthState.Error].
+   * state parameter, exchanges the authorization code, wipes potential previous-account
+   * data, and stores the tokens. Updates [state] to [AuthState.LoggedIn] or [AuthState.Error].
    */
   suspend fun completeLogin(callbackUri: String)
 
@@ -42,8 +45,12 @@ interface AuthRepository {
   suspend fun accessToken(): String?
 
   /**
-   * Deletes local tokens (ADR-0025). Server-side revocation is best-effort
-   * and not yet implemented.
+   * Wipes account-scoped local data and deletes local tokens before exposing LoggedOut
+   * (ADR-0025). On failure, keeps the current session and sets [logoutFailed].
+   * Server-side revocation is best-effort and not yet implemented.
    */
   suspend fun logout()
+
+  /** Clears the logout failure after the user has seen it. */
+  fun dismissLogoutError()
 }
