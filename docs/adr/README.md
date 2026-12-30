@@ -107,3 +107,5 @@ ADRs are ordered so that later ADRs reference earlier ones. ADR-0001 is a pure o
 | [0031](0031-eink-control-styling.md) | E-ink Control Styling and Persistent Indicators | accepted |
 | [0033](0033-verified-account-identity-and-account-page.md) | Verified Account Identity and Account Page | accepted |
 | [0035](0035-eink-toast-messages.md) | E-ink Toast Messages | accepted |
+| [0037](0037-eink-expansion-panels.md) | E-ink Expansion Panels | accepted |
+| [0038](0038-eink-segmented-buttons.md) | E-ink Segmented Buttons | accepted |

@@ -18,6 +18,7 @@
     <string name="refresh_failed">Refresh failed</string>
     <string name="refresh_error">Couldn’t refresh articles. Use Refresh to try again.</string>
     <string name="loading_articles">Loading articles…</string>
+    <string name="loading_settings">Loading settings…</string>
     <string name="article_list_error">Couldn’t load articles.</string>
     <string name="retry">Retry</string>
     <string name="no_articles">No articles in this list.</string>
@@ -37,4 +38,14 @@
     <string name="account_database_article_contents">Article contents (HTML + images)</string>
     <string name="account_value_pending">Not available yet</string>
     <string name="account_refresh_error">Couldn’t refresh account details. Use Retry to try again.</string>
+    <string name="settings">Settings</string>
+    <string name="settings_view">View settings</string>
+    <string name="settings_unread_only">Show only unread items in feed</string>
+    <string name="settings_prefetch_articles">Article prefetch</string>
+    <string name="settings_prefetch_enabled">Enable prefetch</string>
+    <string name="settings_prefetch_none">None</string>
+    <string name="settings_prefetch_unread">Unread</string>
+    <string name="settings_prefetch_all">All</string>
+    <string name="expanded">Expanded</string>
+    <string name="collapsed">Collapsed</string>
 </resources>

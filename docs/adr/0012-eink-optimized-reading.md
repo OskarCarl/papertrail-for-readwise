@@ -3,6 +3,8 @@
 - **Status:** accepted
 - **Date:** 2026-12-22
 - **Related:** ADR-0009 (View Definitions and System UI), ADR-0015 (WebView E-ink Optimizations), ADR-0013 (Image Processing), ADR-0008 (Minimum SDK)
+- **Amended by:** ADR-0037 (disabled-switch grayscale exception only)
+- **Amended by:** ADR-0038 (disabled segmented-content and stroke grayscale exception only)
 
 ## Context
 

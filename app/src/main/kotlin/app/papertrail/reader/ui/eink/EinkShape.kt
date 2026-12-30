@@ -7,4 +7,5 @@ import androidx.compose.ui.unit.dp
 internal val EinkCornerRadius = 4.dp
 
 internal val EinkControlShape = RoundedCornerShape(EinkCornerRadius)
+internal val EinkExpansionPanelShape = RoundedCornerShape(8.dp)
 internal val EinkFullRoundShape = RoundedCornerShape(percent = 100)
