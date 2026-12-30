@@ -126,6 +126,18 @@ class SettingsScreenTest {
   }
 
   @Test
+  fun aboutNavigatesWithoutChangingSettingsExpansion() {
+    var aboutClicks = 0
+    setSettingsContent(onAbout = { aboutClicks++ })
+
+    composeRule.onNode(hasRole(Role.Button) and hasText("About")).performClick()
+
+    assertEquals(1, aboutClicks)
+    composeRule.onNodeWithText("Show only unread items in feed").assertExists()
+    composeRule.onNodeWithText("Inbox").assertDoesNotExist()
+  }
+
+  @Test
   fun loadingSettingsKeepsBackAvailableWithoutShowingDefaults() {
     setSettingsContent(settings = null)
 
@@ -137,6 +149,7 @@ class SettingsScreenTest {
   private fun setSettingsContent(
     settings: AppSettings? = AppSettings(),
     initialExpandedSection: SettingsSection? = SettingsSection.VIEW,
+    onAbout: () -> Unit = {},
     onPrefetchEnabledChange: (Boolean) -> Unit = {},
     onFeedPrefetchChange: (FeedPrefetch) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -146,6 +159,7 @@ class SettingsScreenTest {
         SettingsContent(
           settings = settings,
           onBack = {},
+          onAbout = onAbout,
           onUnreadOnlyFeedChange = {},
           onPrefetchEnabledChange = onPrefetchEnabledChange,
           onLocationPrefetchEnabledChange = { _, _ -> },

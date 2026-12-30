@@ -46,6 +46,28 @@
     <string name="settings_prefetch_none">None</string>
     <string name="settings_prefetch_unread">Unread</string>
     <string name="settings_prefetch_all">All</string>
+    <string name="about">About</string>
+    <string name="about_description">Native, offline-first e-ink reader for Readwise Reader.</string>
+    <string name="about_version">Version</string>
+    <string name="about_developer">Developer</string>
+    <string name="about_developer_name" translatable="false">Oskar Carl</string>
+    <string name="about_license">App license</string>
+    <string name="about_license_name" translatable="false">MIT</string>
+    <string name="about_source_repository">Source repository</string>
+    <string name="about_repository_url" translatable="false">https://github.com/OskarCarl/papertrail-for-readwise</string>
+    <string name="about_open_repository">Open source repository</string>
+    <string name="about_repository_error">No browser is available to open the repository.</string>
+    <string name="about_third_party_licenses">Third-party licenses</string>
+    <string name="about_loading_licenses">Loading bundled notices…</string>
+    <string name="about_licenses_error">Couldn’t load the bundled license notices.</string>
+    <string name="about_notice_version">Version: %1$s</string>
+    <string name="about_notice_authors">Author / copyright: %1$s</string>
+    <string name="about_notice_source">Source: %1$s</string>
+    <string name="about_license_text_unavailable">Full license text was not supplied by the dependency metadata.</string>
+    <plurals name="about_notice_count">
+        <item quantity="one">%1$d bundled notice</item>
+        <item quantity="other">%1$d bundled notices</item>
+    </plurals>
     <string name="expanded">Expanded</string>
     <string name="collapsed">Collapsed</string>
 </resources>

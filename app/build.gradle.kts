@@ -1,5 +1,6 @@
 plugins {
   alias(libs.plugins.android.application)
+  alias(libs.plugins.aboutlibraries.android)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
   alias(libs.plugins.ksp)
@@ -8,6 +9,16 @@ plugins {
 
 ktlint {
   version.set(libs.versions.ktlint.get())
+}
+
+aboutLibraries {
+  offlineMode = true
+  collect {
+    configPath = file("aboutlibraries")
+    includePlatform = false
+    fetchRemoteLicense = false
+    fetchRemoteFunding = false
+  }
 }
 
 android {
@@ -85,6 +96,7 @@ dependencies {
   androidTestImplementation(composeBom)
 
   // Core Android dependencies
+  implementation(libs.aboutlibraries.core)
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.lifecycle.runtime.compose)

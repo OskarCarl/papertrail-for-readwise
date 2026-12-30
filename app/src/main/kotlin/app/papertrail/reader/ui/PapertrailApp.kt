@@ -31,6 +31,7 @@ import app.papertrail.reader.auth.AuthRepository
 import app.papertrail.reader.auth.model.AuthState
 import app.papertrail.reader.data.ArticleRepository
 import app.papertrail.reader.settings.SettingsRepository
+import app.papertrail.reader.ui.about.AboutScreen
 import app.papertrail.reader.ui.account.AccountScreen
 import app.papertrail.reader.ui.account.AccountViewModel
 import app.papertrail.reader.ui.login.LoginScreen
@@ -56,6 +57,9 @@ object AccountRoute : NavKey
 
 @Serializable
 object SettingsRoute : NavKey
+
+@Serializable
+object AboutRoute : NavKey
 
 @Composable
 fun PapertrailApp(
@@ -157,7 +161,11 @@ fun PapertrailApp(
             SettingsScreen(
               viewModel = viewModel,
               onBack = { backStack.removeLastOrNull() },
+              onAbout = { backStack.add(AboutRoute) },
             )
+          }
+          entry<AboutRoute> {
+            AboutScreen(onBack = { backStack.removeLastOrNull() })
           }
         },
       )

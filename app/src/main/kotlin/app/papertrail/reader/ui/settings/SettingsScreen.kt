@@ -56,6 +56,7 @@ import app.papertrail.reader.ui.eink.EinkBlack
 import app.papertrail.reader.ui.eink.EinkButton
 import app.papertrail.reader.ui.eink.EinkExpansionCategorySwitch
 import app.papertrail.reader.ui.eink.EinkExpansionPanel
+import app.papertrail.reader.ui.eink.EinkNavigationPanel
 import app.papertrail.reader.ui.eink.EinkPopupMenu
 import app.papertrail.reader.ui.eink.EinkSegmentedOption
 import app.papertrail.reader.ui.eink.EinkSingleChoiceSegmentedButton
@@ -73,12 +74,14 @@ internal enum class SettingsSection {
 fun SettingsScreen(
   viewModel: SettingsViewModel,
   onBack: () -> Unit,
+  onAbout: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val settings by viewModel.settings.collectAsStateWithLifecycle()
   SettingsContent(
     settings = settings,
     onBack = onBack,
+    onAbout = onAbout,
     onUnreadOnlyFeedChange = viewModel::setUnreadOnlyFeed,
     onPrefetchEnabledChange = viewModel::setPrefetchEnabled,
     onLocationPrefetchEnabledChange = viewModel::setLocationPrefetchEnabled,
@@ -91,6 +94,7 @@ fun SettingsScreen(
 internal fun SettingsContent(
   settings: AppSettings?,
   onBack: () -> Unit,
+  onAbout: () -> Unit,
   onUnreadOnlyFeedChange: (Boolean) -> Unit,
   onPrefetchEnabledChange: (Boolean) -> Unit,
   onLocationPrefetchEnabledChange: (BinaryPrefetchLocation, Boolean) -> Unit,
@@ -227,6 +231,13 @@ internal fun SettingsContent(
           )
           Spacer(modifier = Modifier.height(8.dp))
         }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        EinkNavigationPanel(
+          title = stringResource(R.string.about),
+          onClick = onAbout,
+        )
       }
     }
   }
@@ -412,6 +423,7 @@ private fun SettingsScreenPreview() {
     SettingsContent(
       settings = AppSettings(),
       onBack = {},
+      onAbout = {},
       onUnreadOnlyFeedChange = {},
       onPrefetchEnabledChange = {},
       onLocationPrefetchEnabledChange = { _, _ -> },
@@ -427,6 +439,7 @@ private fun SettingsScreenDisabledPreview() {
     SettingsContent(
       settings = AppSettings(prefetch = PrefetchSettings(enabled = false)),
       onBack = {},
+      onAbout = {},
       onUnreadOnlyFeedChange = {},
       onPrefetchEnabledChange = {},
       onLocationPrefetchEnabledChange = { _, _ -> },
