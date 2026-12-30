@@ -1,27 +1,14 @@
 # Development
 
-## Status and scope
+## Scope
 
-Papertrail is still in the prototyping phase. The Android Gradle module exists at `app/` with the Gradle build root at the repository root (ADR-0028; Kotlin + Jetpack Compose, `compileSdk 36`, `minSdk 29`, `targetSdk 35`; see `app/build.gradle.kts`) and builds both in the devcontainer and locally.
+Papertrail is in the prototyping phase. The Kotlin/Jetpack Compose module lives at `app/`, with the Gradle build root at the repository root. It uses `compileSdk 36`, `minSdk 29` (ADR-0008), and `targetSdk 35` for the Boox Go 10.3's Android 15 runtime (ADR-0027); see `app/build.gradle.kts`. The emulator runtime is API 33.
 
-This guide describes the selected hybrid setup: reproducible Android builds in a devcontainer, with the emulator, physical devices, and adb server managed on the host.
+This is the full contributor guide for initial setup, environment changes, and troubleshooting. For routine build and device commands, use [DEVELOPMENT_QUICKREF.md](docs/DEVELOPMENT_QUICKREF.md). Project-wide constraints live in [AGENTS.md](AGENTS.md).
 
-Contributors may use any operating system and editor. A devcontainer is optional: contributors who do not use one can install the same build tools locally. No editor-specific plugin is required by the project.
+The hybrid setup provides reproducible Android builds in a devcontainer while the host manages the emulator, physical devices, and the sole adb server. Contributors may use any operating system and editor. A devcontainer is optional; local builds can install the same build tools directly.
 
 ## Setup layout
-
-```text
-Editor
-   │
-   ├── devcontainer: JDK, Android build SDK, Gradle build, language tooling
-   │
-   └── shared project files/APK
-           │
-           ▼
-       host adb server
-        ├── AOSP emulator/AVD
-        └── physical device over USB
-```
 
 | Responsibility | Host | Devcontainer |
 |---|---|---|
@@ -230,117 +217,35 @@ If the host-adb connection is unavailable, the fallback is to run adb on the hos
 
 1. Open the repository with an editor that supports the Dev Containers specification.
 2. Use that editor's command to reopen the project in the container.
-3. On the host, start the adb server and the bridge forwarders before using container-side adb commands:
+3. Follow the [quick reference](docs/DEVELOPMENT_QUICKREF.md#start-the-devcontainer-and-adb) to start the host adb server and bridge in the required order.
 
-   ```bash
-   adb start-server
-   scripts/host-adb-bridge.sh
-   ```
-
-Rebuild behavior varies by editor. After changing the devcontainer configuration, manually rebuild/recreate the container if the editor does not do so automatically.
+After changing the devcontainer configuration, manually rebuild/recreate the container if the editor does not do so automatically.
 
 Editor-specific notes:
 
-- **Zed:** does not honor the `remoteUser` property (the image's default user `developer`, UID 1000, applies instead — matching typical Linux hosts) and does not rebuild automatically when `devcontainer.json` changes; restart the container manually. Zed may ask for confirmation before applying `runArgs`/`mounts` from a project's devcontainer configuration.
+- **Zed:** Does not honor `remoteUser`; the image default user `developer` (UID 1000) applies. It also does not rebuild automatically after `devcontainer.json` changes, so restart the container manually. Zed may ask for confirmation before applying `runArgs`/`mounts`.
+- **Zed tasks and Kotlin:** `.zed/tasks.json` provides the routine build/device tasks listed in the quick reference; they assume one attached device. Install the Kotlin extension manually from Zed's extension gallery. `.zed/settings.json` selects bash, JetBrains' official kotlin-lsp, and the devcontainer's pinned ktlint for format-on-save. The extension downloads its language server inside the container on first use.
 - Runtimes that implement `updateRemoteUserUID` (for example the Dev Containers CLI and VS Code on Linux) remap the container user's UID to the host user, so files created in the shared workspace keep host ownership.
 
-## Daily build and test workflow
+## Daily workflow and tooling
 
-The steps below are **ordered**: the host-adb bridge forwarders can only bind once the devcontainer has started, because Docker brings a bridge interface up only when the first container attaches to it.
+Use [DEVELOPMENT_QUICKREF.md](docs/DEVELOPMENT_QUICKREF.md) for the ordered host/container startup and routine build, lint, install, launch, and debugging commands.
 
-### 1. On the host: adb server and device
-
-```bash
-adb start-server
-adb devices -l
-
-# For the emulator (see section 4 for the Wayland/Qt note):
-android emulator start papertrail-api33
-```
-
-For hardware, plug in the device instead of starting the emulator. When both are connected, select the target explicitly with `adb -s SERIAL` or `ANDROID_SERIAL`.
-
-### 2. Start the devcontainer
-
-Open (or reopen) the project in the container with your editor's Dev Containers command.
-
-### 3. On the host: start the adb bridge forwarders
+Local builds skip the devcontainer and bridge steps and run adb directly on the host. Install the module's compile platform and build tools in the host SDK:
 
 ```bash
-scripts/host-adb-bridge.sh
+sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
 ```
 
-Run this **only after step 2**. Before the container has started, the bridge addresses are not up yet and the script warns and skips them — re-run it afterwards (it is idempotent).
+The workspace is shared between host and container, so a machine-specific `local.properties` written by Android Studio or `android create` cannot hold a valid `sdk.dir` for both. Builds resolve the SDK from `ANDROID_HOME`/`ANDROID_SDK_ROOT` in each plane (container: `/opt/android-sdk`). Delete any stale file before building. Keep SDK paths, AVD data, adb keys, and release signing material out of git; the checked-in debug keystore is the intentional debug-only exception.
 
-### 4. In the devcontainer: build, install, debug
+### Kotlin style and pre-commit
 
-```bash
-adb devices -l
-```
+Gradle uses the ktlint version pinned in `gradle/libs.versions.toml`; a separate CLI installation is not required for Gradle tasks. `.editorconfig` defines the shared style: two-space indentation, 100-column limit, Android Studio rules, and the standard Compose function-naming exception.
 
-Build the debug APK:
+New devcontainers install the pre-commit hook automatically. The hook runs `ktlint` directly on staged `.kt` and `.kts` files; it does not format them. Outside the devcontainer, install ktlint 2.0.0 and pre-commit 4.7.0 on `PATH` to use the same hook and Zed settings. Rebuild/recreate the container after changing the Dockerfile's pinned tools.
 
-```bash
-./gradlew assembleDebug
-```
-
-> **No `local.properties`:** the workspace is shared between host and container, so a machine-specific `local.properties` (written by Android Studio or `android create`) cannot hold a valid `sdk.dir` for both. Builds resolve the SDK from `ANDROID_HOME`/`ANDROID_SDK_ROOT` in each plane (host: the SDK from step 2; container: `/opt/android-sdk`). If the file exists, delete it — a stale `sdk.dir` makes container builds warn or fail. Local (non-container) builds additionally need the module's compile platform and build tools in the host SDK, for example `sdkmanager --install "platforms;android-36" "build-tools;36.0.0"`.
-
-Debug builds sign with the checked-in `app/debug.keystore` (ADR-0026), so APKs built on any plane are update-compatible and `adb install -r` works across host and container.
-
-Zed users: `.zed/tasks.json` defines project tasks for the container-side steps above (task spinner: `adb: list devices`, `adb: logcat`, `adb: shell`, `adb: screenshot`, `build: assembleDebug`, `install: app-debug.apk`, `run: launch Papertrail`), and `.zed/settings.json` pins the integrated terminal shell to bash, which is what the devcontainer image provides. The Kotlin extension (zed-extensions/kotlin) must be installed manually from Zed's extension gallery (`auto_install_extensions` is not allowed in project config); `.zed/settings.json` selects JetBrains' official kotlin-lsp (which imports the Gradle build from the repository root) and disables the community kotlin-language-server, which cannot resolve Android/Gradle classpaths. The extension downloads the language server inside the container on first use. Kotlin formatting on save uses the devcontainer's ktlint CLI rather than the language server (see step 5). The tasks assume a single attached device; with several, run adb manually with `-s SERIAL`.
-
-Contributors building locally can run the same wrapper command with their local JDK and Android build SDK (compile platform and build tools installed, and `ANDROID_HOME` set per step 2). Steps 2–3 are devcontainer-only; local builds skip them and run adb directly on the host.
-
-### 5. Kotlin lint, formatting, and pre-commit
-
-Run the style check or apply the formatter from the repository root:
-
-```bash
-./gradlew ktlintCheck
-./gradlew ktlintFormat
-```
-
-These tasks use the ktlint version pinned in `gradle/libs.versions.toml`; a separate CLI installation is not required. `.editorconfig` defines the shared style (two-space indentation, 100-column limit, Android Studio rules with the standard Compose function-naming exception).
-
-Install the Git pre-commit check once after cloning on the host or in an existing devcontainer:
-
-```bash
-pre-commit install --overwrite
-```
-
-New devcontainers do this automatically. The hook runs `ktlint` directly on staged `.kt` and `.kts` files. It does not format them: run `./gradlew ktlintFormat`, review the result, and stage it before committing.
-
-Zed's Kotlin settings also call `ktlint` directly and enable format-on-save. The devcontainer provides the pinned binary, so rebuild/recreate the container after changing the Dockerfile. Outside the devcontainer, install ktlint 2.0.0 and pre-commit 4.7.0 on `PATH` to use the same hook and Zed settings.
-
-### Install and debug with adb
-
-The debug APK path for the current module configuration:
-
-```text
-app/build/outputs/apk/debug/app-debug.apk
-```
-
-From the repository root, either in the container with a working host-adb bridge or directly on the host:
-
-```bash
-adb devices -l
-adb -s SERIAL install -r app/build/outputs/apk/debug/app-debug.apk
-adb -s SERIAL logcat
-```
-
-Replace `SERIAL` with the emulator or device serial from `adb devices -l`. Useful adb-only debugging commands include:
-
-```bash
-adb -s SERIAL shell
-adb -s SERIAL logcat -v threadtime
-adb -s SERIAL uninstall PACKAGE_NAME
-adb -s SERIAL exec-out screencap -p > screen.png
-```
-
-The baseline workflow is editing/building with the contributor's chosen tools and using adb for installation, logs, screenshots, and device inspection. Integrated breakpoints are editor-dependent and are not included.
-
-The Android CLI offers optional conveniences on top of adb — `android install` (incremental APK installation), `android run` (deploy and launch), `android screen capture` (PNG screenshots), and `android layout` (UI hierarchy as JSON); see the `android-cli` skill. These do not replace the host-adb authority model above.
+Integrated breakpoint debugging is editor-dependent and is not included. The baseline workflow uses the contributor's chosen editor plus adb for installation, logs, screenshots, and device inspection. The Android CLI skill documents optional conveniences without replacing the host-adb authority model.
 
 ## Troubleshooting
 
@@ -360,15 +265,6 @@ The Android CLI offers optional conveniences on top of adb — `android install`
 | Gradle cannot find the SDK | Confirm that `ANDROID_HOME`/`ANDROID_SDK_ROOT` are correct and install the module's requested compile SDK in the build environment. |
 | `gradlew` is missing | The Gradle wrapper files were not checked out; restore them from the repository. |
 | Container changes do not appear | Manually rebuild/recreate and reopen the devcontainer if the editor did not do so automatically (Zed never does this automatically). |
-
-## Project constraints to preserve
-
-- Native Kotlin/Jetpack Compose per ADR-0004.
-- No Google Play Services or proprietary Google libraries per ADR-0005.
-- Minimum SDK API 29 (ADR-0008); target SDK 35, matching the Boox Go 10.3's Android 15 runtime (ADR-0027); emulator runtime API 33.
-- Use an AOSP emulator image without Play Services.
-- Keep `local.properties`, SDK paths, AVD data, adb keys, release signing material, and `poc/.papertrail.json` out of git. Exception: the debug keystore `app/debug.keystore` is intentionally committed (ADR-0026) — debug builds only, never release signing.
-- Keep debug logs anonymized: no tokens, personal data, article content, or device identifiers per ADR-0006.
 
 ## References
 

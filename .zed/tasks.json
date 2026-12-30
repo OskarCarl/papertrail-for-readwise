@@ -1,5 +1,5 @@
 [
-  // Project tasks for the daily build and test flow (DEVELOPMENT.md).
+  // Project tasks for the daily build and test flow (docs/DEVELOPMENT_QUICKREF.md).
   // These run in Zed's integrated terminal inside the devcontainer; the adb
   // tasks require the host adb server and bridge forwarders to be running
   // (scripts/host-adb-bridge.sh on the host, after the container has started).
