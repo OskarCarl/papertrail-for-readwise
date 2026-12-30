@@ -2,6 +2,7 @@ package app.papertrail.reader
 
 import android.app.Application
 import app.papertrail.reader.di.AppContainer
+import app.papertrail.reader.di.createAppContainer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,7 +18,7 @@ class PapertrailApplication : Application() {
 
   override fun onCreate() {
     super.onCreate()
-    container = AppContainer(this)
+    container = createAppContainer(this)
     // Cache reconciliation is best-effort; a damaged cache must not crash app launch.
     applicationScope.launch {
       try {

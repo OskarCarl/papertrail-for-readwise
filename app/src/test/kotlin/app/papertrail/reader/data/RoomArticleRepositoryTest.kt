@@ -205,8 +205,9 @@ class RoomArticleRepositoryTest {
 
   @Test
   fun clearCacheDeletesMetadataAndFiles() = runTest {
+    articleDao.upsert(article("cached").toEntity(cachedAtEpoch = now))
+    contentStore.write("cached", "<p>cached</p>")
     val repository = repository()
-    repository.refresh()
     assertTrue(articleDao.count() > 0)
     assertTrue(directory.listFiles().orEmpty().isNotEmpty())
 
@@ -217,13 +218,23 @@ class RoomArticleRepositoryTest {
   }
 
   @Test
-  fun mockSeedingCanBeDisabledForReleaseBuilds() = runTest {
-    val repository = repository(seedMockContent = false)
+  fun sampleRepositorySeedsEmptyCacheOnlyOnce() = runTest {
+    val repository = SampleArticleRepository(
+      articleDao = articleDao,
+      delegate = repository(htmlProvider = SampleArticleHtmlProvider()),
+      clock = { now },
+    )
 
     repository.refresh()
 
-    assertEquals(0, articleDao.count())
-    assertEquals(0, contentStore.writeCount)
+    assertEquals(SampleArticles.all.size, articleDao.count())
+    assertEquals(SampleArticles.htmlById.size, contentStore.writeCount)
+
+    now = 2_000
+    repository.refresh()
+
+    assertEquals(SampleArticles.all.size, articleDao.count())
+    assertEquals(SampleArticles.htmlById.size, contentStore.writeCount)
   }
 
   @Test
@@ -252,23 +263,20 @@ class RoomArticleRepositoryTest {
     assertTrue(directory.listFiles().orEmpty().isEmpty())
   }
 
-  private fun repository(
-    htmlProvider: ArticleHtmlProvider = ArticleHtmlProvider { null },
-    seedMockContent: Boolean = true,
-  ) = RoomArticleRepository(
-    articleDao = articleDao,
-    contentStore = contentStore,
-    htmlProvider = htmlProvider,
-    seedMockContent = seedMockContent,
-    pagingConfig = PagingConfig(
-      pageSize = 2,
-      prefetchDistance = 1,
-      initialLoadSize = 2,
-      enablePlaceholders = false,
-    ),
-    ioDispatcher = Dispatchers.IO,
-    clock = { now },
-  )
+  private fun repository(htmlProvider: ArticleHtmlProvider = ArticleHtmlProvider { null }) =
+    RoomArticleRepository(
+      articleDao = articleDao,
+      contentStore = contentStore,
+      htmlProvider = htmlProvider,
+      pagingConfig = PagingConfig(
+        pageSize = 2,
+        prefetchDistance = 1,
+        initialLoadSize = 2,
+        enablePlaceholders = false,
+      ),
+      ioDispatcher = Dispatchers.IO,
+      clock = { now },
+    )
 
   private fun article(
     id: String,

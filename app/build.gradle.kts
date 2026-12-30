@@ -54,6 +54,16 @@ android {
     shaders = false
   }
 
+  sourceSets {
+    // Shared by debug fixtures/previews and local tests, never packaged in release.
+    getByName("debug") {
+      kotlin.directories.add("src/testFixtures/kotlin")
+    }
+    getByName("test") {
+      kotlin.directories.add("src/testFixtures/kotlin")
+    }
+  }
+
   testOptions {
     unitTests.isIncludeAndroidResources = true
   }

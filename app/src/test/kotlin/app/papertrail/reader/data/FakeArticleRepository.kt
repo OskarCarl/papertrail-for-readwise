@@ -4,7 +4,7 @@ import androidx.paging.PagingData
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
-/** In-memory fixture repository for previews and ViewModel tests. */
+/** In-memory fixture repository for ViewModel tests. */
 class FakeArticleRepository(
   private val articles: List<Article> = SampleArticles.all,
   private val htmlById: Map<String, String> = SampleArticles.htmlById,

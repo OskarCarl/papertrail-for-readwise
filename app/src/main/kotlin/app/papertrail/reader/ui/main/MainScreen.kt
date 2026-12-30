@@ -58,27 +58,22 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
-import androidx.paging.PagingData
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import app.papertrail.reader.R
 import app.papertrail.reader.data.Article
 import app.papertrail.reader.data.ArticleLocation
-import app.papertrail.reader.data.SampleArticles
 import app.papertrail.reader.ui.eink.EinkBlack
 import app.papertrail.reader.ui.eink.EinkPopupMenu
 import app.papertrail.reader.ui.eink.EinkSwitch
 import app.papertrail.reader.ui.eink.EinkToast
 import app.papertrail.reader.ui.eink.EinkWhite
-import app.papertrail.reader.ui.eink.PapertrailTheme
 import app.papertrail.reader.ui.eink.einkPressHighlight
 import kotlin.math.roundToInt
-import kotlinx.coroutines.flow.flowOf
 
 @Composable
 fun MainScreen(
@@ -856,27 +851,3 @@ private fun ArticleLocation.displayName(): String = stringResource(
     ArticleLocation.FEED -> R.string.feed
   },
 )
-
-@Preview(showBackground = true, showSystemUi = true)
-@Composable
-fun MainScreenPreview() {
-  val articles = remember {
-    flowOf(
-      PagingData.from(SampleArticles.all.filter { it.location == ArticleLocation.INBOX }),
-    )
-  }.collectAsLazyPagingItems()
-  PapertrailTheme {
-    MainContent(
-      uiState = MainUiState(selectedLocation = ArticleLocation.INBOX),
-      toastMessage = null,
-      articles = articles,
-      onLocationSelected = {},
-      onShowViewedFeedItemsChange = {},
-      onRefresh = {},
-      onArticleClick = {},
-      onAccountClick = {},
-      onSettingsClick = {},
-      accountEmail = "reader@example.com",
-    )
-  }
-}

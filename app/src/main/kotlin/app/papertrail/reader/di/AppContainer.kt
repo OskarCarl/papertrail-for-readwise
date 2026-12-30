@@ -9,8 +9,6 @@ import app.papertrail.reader.auth.OAuthAuthRepository
 import app.papertrail.reader.auth.OAuthClient
 import app.papertrail.reader.auth.TokenStorage
 import app.papertrail.reader.data.ArticleRepository
-import app.papertrail.reader.data.RoomArticleRepository
-import app.papertrail.reader.data.SampleArticleHtmlProvider
 import app.papertrail.reader.data.local.AppDatabase
 import app.papertrail.reader.data.local.FileArticleContentStore
 import app.papertrail.reader.settings.DataStoreSettingsRepository
@@ -25,7 +23,7 @@ import kotlinx.serialization.json.Json
 private val Context.settingsDataStore by preferencesDataStore(name = "papertrail-settings")
 
 /** Simple manual dependency injection — no framework. */
-class AppContainer(context: Context) {
+class AppContainer(context: Context, articleRepositoryFactory: ArticleRepositoryFactory) {
 
   private val appContext = context.applicationContext
   private val isDebugBuild =
@@ -44,11 +42,9 @@ class AppContainer(context: Context) {
     appContext,
     allowDestructiveMigration = isDebugBuild,
   )
-  val articleRepository: ArticleRepository = RoomArticleRepository(
-    articleDao = database.articleDao(),
-    contentStore = contentStore,
-    htmlProvider = SampleArticleHtmlProvider(),
-    seedMockContent = isDebugBuild,
+  val articleRepository: ArticleRepository = articleRepositoryFactory.create(
+    database.articleDao(),
+    contentStore,
   )
   val settingsRepository: SettingsRepository = DataStoreSettingsRepository(
     appContext.settingsDataStore,

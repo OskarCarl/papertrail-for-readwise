@@ -4,8 +4,3 @@ package app.papertrail.reader.data
 fun interface ArticleHtmlProvider {
   suspend fun fetchHtml(articleId: String): String?
 }
-
-/** Mock-only source used until Reader API synchronization is implemented. */
-class SampleArticleHtmlProvider : ArticleHtmlProvider {
-  override suspend fun fetchHtml(articleId: String): String? = SampleArticles.htmlById[articleId]
-}

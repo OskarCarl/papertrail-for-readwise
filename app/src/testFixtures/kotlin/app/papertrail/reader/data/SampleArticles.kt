@@ -3,8 +3,8 @@ package app.papertrail.reader.data
 private data class SampleArticleFixture(val article: Article, val htmlContent: String?)
 
 /**
- * Deterministic metadata and HTML shared by fakes, previews, and tests. Keeping HTML in a
- * separate map ensures list consumers cannot accidentally receive article bodies.
+ * Deterministic metadata and HTML shared by debug fixtures, previews, and tests. Keeping HTML
+ * in a separate map ensures list consumers cannot accidentally receive article bodies.
  */
 object SampleArticles {
 

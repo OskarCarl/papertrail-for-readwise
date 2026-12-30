@@ -19,13 +19,12 @@ import kotlinx.coroutines.withContext
 
 /**
  * Offline-first repository backed by Room metadata and file-backed HTML (ADR-0032).
- * Reader API sync will replace the mock provider without changing the caching structure.
+ * Reader API sync will replace the HTML provider without changing the caching structure.
  */
 class RoomArticleRepository(
   private val articleDao: ArticleDao,
   private val contentStore: ArticleContentStore,
   private val htmlProvider: ArticleHtmlProvider,
-  private val seedMockContent: Boolean = false,
   private val pagingConfig: PagingConfig = PagingConfig(
     pageSize = DEFAULT_PAGE_SIZE,
     prefetchDistance = DEFAULT_PREFETCH_DISTANCE,
@@ -82,7 +81,6 @@ class RoomArticleRepository(
 
   override suspend fun refresh() = mutationMutex.withLock {
     reconcileLocked()
-    seedIfEmptyLocked()
   }
 
   /** Reconciles restored/stale READY flags and removes orphaned or uncommitted files. */
@@ -107,16 +105,6 @@ class RoomArticleRepository(
     }
     val survivingReadyIds = readyIds - missingIds.toSet()
     withContext(ioDispatcher) { contentStore.retainOnly(survivingReadyIds) }
-  }
-
-  private suspend fun seedIfEmptyLocked() {
-    // TODO(sync): Remove mock seeding when the Reader API repository sync is implemented.
-    if (!seedMockContent || articleDao.count() != 0) return
-    val now = clock()
-    articleDao.upsertAll(
-      SampleArticles.all.map { article -> article.toEntity(cachedAtEpoch = now) },
-    )
-    SampleArticles.htmlById.forEach { (id, html) -> cacheHtmlLocked(id, html) }
   }
 
   private suspend fun cacheHtmlLocked(id: String, html: String): String {
