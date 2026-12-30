@@ -2,6 +2,7 @@ package app.papertrail.reader.di
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import androidx.datastore.preferences.preferencesDataStore
 import app.papertrail.reader.auth.AccountDataWipe
 import app.papertrail.reader.auth.AuthRepository
 import app.papertrail.reader.auth.OAuthAuthRepository
@@ -12,12 +13,16 @@ import app.papertrail.reader.data.RoomArticleRepository
 import app.papertrail.reader.data.SampleArticleHtmlProvider
 import app.papertrail.reader.data.local.AppDatabase
 import app.papertrail.reader.data.local.FileArticleContentStore
+import app.papertrail.reader.settings.DataStoreSettingsRepository
+import app.papertrail.reader.settings.SettingsRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.android.Android
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.serialization.kotlinx.json.json
 import java.io.File
 import kotlinx.serialization.json.Json
+
+private val Context.settingsDataStore by preferencesDataStore(name = "papertrail-settings")
 
 /** Simple manual dependency injection — no framework. */
 class AppContainer(context: Context) {
@@ -44,6 +49,9 @@ class AppContainer(context: Context) {
     contentStore = contentStore,
     htmlProvider = SampleArticleHtmlProvider(),
     seedMockContent = isDebugBuild,
+  )
+  val settingsRepository: SettingsRepository = DataStoreSettingsRepository(
+    appContext.settingsDataStore,
   )
 
   val authRepository: AuthRepository = OAuthAuthRepository(

@@ -74,6 +74,7 @@ ADRs are ordered so that later ADRs reference earlier ones. ADR-0001 is a pure o
 | [0028](0028-gradle-build-root-at-repository-root.md) | Gradle Build Root at Repository Root | accepted |
 | [0030](0030-ktor-http-client-and-navigation-3.md) | Ktor HTTP Client and Navigation 3 for Screen Navigation | accepted |
 | [0032](0032-article-cache-storage-and-paging.md) | Article Cache Storage Layout and Paging | accepted |
+| [0036](0036-settings-prefetch-controls.md) | Settings and Prefetch Controls | accepted |
 
 ### Reading Experience
 

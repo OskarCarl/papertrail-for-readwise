@@ -4,6 +4,7 @@
 - **Date:** 2026-12-22
 - **Supersedes:** Portions of ADR-0010 (Offline-First Local Caching) and ADR-0011 (Rate Limit Handling) regarding *which locations are pre-fetched*
 - **Related:** ADR-0010 (Offline-First Local Caching), ADR-0011 (Rate Limit Handling), ADR-0021 (Reader View Image Loading)
+- **Amended by:** ADR-0036 (master prefetch switch and Feed None/Unread/All policy only)
 
 ## Context
 

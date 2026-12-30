@@ -96,6 +96,7 @@ dependencies {
 
   // OAuth login (ADR-0003, ADR-0029): Custom Tabs + Ktor + kotlinx.serialization (ADR-0030)
   implementation(libs.androidx.browser)
+  implementation(libs.androidx.datastore.preferences)
   implementation(libs.ktor.client.android)
   implementation(libs.ktor.client.content.negotiation)
   implementation(libs.ktor.serialization.kotlinx.json)
@@ -115,4 +116,6 @@ dependencies {
   testImplementation(libs.androidx.test.core)
   testImplementation(libs.androidx.paging.testing)
   testImplementation(libs.robolectric)
+  testImplementation(libs.androidx.compose.ui.test.junit4)
+  debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
