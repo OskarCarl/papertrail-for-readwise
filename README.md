@@ -1,6 +1,6 @@
 # Papertrail
 
-<img src="docs/logo/logo.svg" alt="Papertrail logo" width="128" height="128" align="right" />
+<img src="docs/logo/logo-readme.png" alt="Papertrail logo" width="128" height="128" align="right" />
 
 A native Android app for reading [Readwise Reader](https://readwise.io/read) articles on e-ink devices (Boox, reMarkable, etc.). Designed for a comfortable, distraction-free reading experience optimized for e-ink displays.
 
@@ -67,6 +67,7 @@ The Papertrail icon is pure black on pure white — designed for e-ink displays.
 | Asset | Location |
 |---|---|
 | SVG master | [`docs/logo/logo.svg`](docs/logo/logo.svg) |
+| README icon (light/dark themes) | [`docs/logo/logo-readme.png`](docs/logo/logo-readme.png) |
 | Android launcher icons | [`app/src/main/res/`](app/src/main/res/) |
 | Play Store icon (512px) | [`assets/play-store/icon-512.png`](assets/play-store/icon-512.png) |
 | Web favicons & manifest | [`docs/`](docs/) (for GitHub Pages) |
