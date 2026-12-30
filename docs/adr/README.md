@@ -113,3 +113,4 @@ ADRs are ordered so that later ADRs reference earlier ones. ADR-0001 is a pure o
 | [0037](0037-eink-expansion-panels.md) | E-ink Expansion Panels | accepted |
 | [0038](0038-eink-segmented-buttons.md) | E-ink Segmented Buttons | accepted |
 | [0039](0039-debug-only-local-sample-authentication.md) | Debug-Only Local Sample Authentication | proposed |
+| [0043](0043-about-page-and-license-notices.md) | About Page and Third-Party License Notices | accepted |
