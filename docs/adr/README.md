@@ -85,6 +85,9 @@ ADRs are ordered so that later ADRs reference earlier ones. ADR-0001 is a pure o
 | [0021](0021-reader-view-image-loading.md) | Reader View Image Pre-fetching and Placeholders | accepted |
 | [0024](0024-reader-view-rendering.md) | Reader View Rendering | accepted |
 | [0034](0034-contextual-quick-settings-main-view.md) | Contextual Quick Settings in the Main View Menu | accepted |
+| [0040](0040-reader-view-typography-settings.md) | Reader View Typography and Layout Settings | accepted |
+| [0041](0041-reader-view-tap-regions-and-quick-settings.md) | Reader View Tap Regions and Quick Settings | accepted |
+| [0042](0042-reader-view-typeface-families.md) | Reader View Typeface Families | accepted |
 
 ### WebView
 

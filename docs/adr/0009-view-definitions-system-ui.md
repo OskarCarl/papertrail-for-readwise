@@ -3,6 +3,7 @@
 - **Status:** accepted
 - **Date:** 2026-12-22
 - **Related:** ADR-0001 (MVP Scope), ADR-0012 (E-ink Reading), ADR-0015 (WebView)
+- **Amended by:** ADR-0041 (Reader View center-tap and system-UI behavior only)
 
 ## Context
 

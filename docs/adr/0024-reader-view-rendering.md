@@ -3,6 +3,8 @@
 - **Status:** accepted
 - **Date:** 2026-12-22
 - **Related:** ADR-0004 (Native Android Kotlin Compose), ADR-0007 (Maintenance Philosophy), ADR-0012 (E-ink Optimized Reading), ADR-0013 (Image Processing Settings), ADR-0014 (Save and Open Articles), ADR-0021 (Reader View Image Loading), ADR-0023 (Secure Pre-fetching)
+- **Amended by:** ADR-0041 (Reader View page-turn interactions only)
+- **Amended by:** ADR-0042 (Reader View body-typeface family choices only)
 
 ## Context
 
