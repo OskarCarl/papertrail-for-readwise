@@ -53,6 +53,10 @@ pre-commit install --overwrite
 
 The hook checks staged `.kt` and `.kts` files but does not format them.
 
+## App versions
+
+Version names and codes come from root `version.properties`. Debug version names append `-debug-<short-commit>`. To prepare a release, edit that file and follow [the versioning workflow](VERSIONING.md); do not edit version fields in `app/build.gradle.kts`.
+
 ## Install, launch, and debug
 
 The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. Replace `SERIAL` with a serial from `adb devices -l`; omit `-s SERIAL` when only one device is attached.

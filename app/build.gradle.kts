@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.aboutlibraries.android)
@@ -5,6 +7,35 @@ plugins {
   alias(libs.plugins.kotlin.serialization)
   alias(libs.plugins.ksp)
   alias(libs.plugins.ktlint)
+}
+
+val versionProperties = Properties().apply {
+  rootDir.resolve("version.properties").inputStream().use(::load)
+}
+val versionMajor = versionProperties.getProperty("major")?.toIntOrNull()
+  ?: error("version.properties must define an integer major")
+val versionMinor = versionProperties.getProperty("minor")?.toIntOrNull()
+  ?: error("version.properties must define an integer minor")
+val versionPatch = versionProperties.getProperty("patch")?.toIntOrNull()
+  ?: error("version.properties must define an integer patch")
+require(versionMajor >= 0) { "Version major must not be negative" }
+require(versionMinor in 0..999) { "Version minor must be between 0 and 999" }
+require(versionPatch in 0..999) { "Version patch must be between 0 and 999" }
+
+val appVersionName = "$versionMajor.$versionMinor.$versionPatch"
+val appVersionCode = versionMajor * 1_000_000L + versionMinor * 1_000L + versionPatch
+require(appVersionCode in 1..2_100_000_000L) {
+  "Derived versionCode must be between 1 and 2100000000"
+}
+
+val gitCommit = try {
+  providers.exec {
+    workingDir(rootDir)
+    commandLine("git", "rev-parse", "--short=7", "HEAD")
+    isIgnoreExitValue = true
+  }.standardOutput.asText.get().trim().ifBlank { "unknown" }
+} catch (_: Exception) {
+  "unknown"
 }
 
 ktlint {
@@ -28,8 +59,8 @@ android {
     applicationId = "app.papertrail.reader"
     minSdk = 29
     targetSdk = 35
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = appVersionCode.toInt()
+    versionName = appVersionName
   }
 
   signingConfigs {
@@ -48,6 +79,7 @@ android {
   buildTypes {
     debug {
       signingConfig = signingConfigs.getByName("debug")
+      versionNameSuffix = "-debug-$gitCommit"
     }
     release {
       isMinifyEnabled = false
