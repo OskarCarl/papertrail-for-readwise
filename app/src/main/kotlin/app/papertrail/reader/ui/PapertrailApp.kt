@@ -3,11 +3,21 @@ package app.papertrail.reader.ui
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -25,11 +35,14 @@ import app.papertrail.reader.ui.account.AccountScreen
 import app.papertrail.reader.ui.account.AccountViewModel
 import app.papertrail.reader.ui.login.LoginScreen
 import app.papertrail.reader.ui.login.LoginViewModel
+import app.papertrail.reader.ui.login.createLoginLongPressAction
 import app.papertrail.reader.ui.main.MainScreen
+import app.papertrail.reader.ui.main.MainToastMessage
 import app.papertrail.reader.ui.main.MainViewModel
 import app.papertrail.reader.ui.settings.SettingsScreen
 import app.papertrail.reader.ui.settings.SettingsViewModel
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -53,6 +66,11 @@ fun PapertrailApp(
 ) {
   val authState by authRepository.state.collectAsStateWithLifecycle()
   val accountProfile by authRepository.accountProfile.collectAsStateWithLifecycle()
+  var feedbackMessage by remember { mutableStateOf<String?>(null) }
+  var mainToastMessage by remember { mutableStateOf<MainToastMessage?>(null) }
+  val onMainToastMessageChange = remember {
+    { message: MainToastMessage? -> mainToastMessage = message }
+  }
   val backStack = rememberNavBackStack(LoginRoute)
   // Required order: the ViewModel decorator depends on the SaveableStateHolder
   // decorator being present (SavedStateHandle support), otherwise it crashes.
@@ -69,6 +87,8 @@ fun PapertrailApp(
       }
 
       AuthState.LoggedOut -> {
+        feedbackMessage = null
+        mainToastMessage = null
         backStack.clear()
         backStack.add(LoginRoute)
       }
@@ -77,54 +97,81 @@ fun PapertrailApp(
     }
   }
 
-  when (authState) {
-    AuthState.Unknown -> Text(text = stringResource(R.string.checking_session))
+  Box(modifier = Modifier.fillMaxSize()) {
+    when (authState) {
+      AuthState.Unknown -> Text(text = stringResource(R.string.checking_session))
 
-    else -> NavDisplay(
-      backStack = backStack,
-      onBack = { backStack.removeLastOrNull() },
-      transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
-      popTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
-      predictivePopTransitionSpec = { _ ->
-        EnterTransition.None togetherWith ExitTransition.None
-      },
-      entryDecorators = listOf(saveableStateDecorator, viewModelDecorator),
-      entryProvider = entryProvider {
-        entry<LoginRoute> {
-          val viewModel: LoginViewModel =
-            viewModel(factory = LoginViewModel.factory(authRepository))
-          LoginScreen(viewModel)
-        }
-        entry<MainRoute> {
-          val viewModel: MainViewModel = viewModel(
-            factory = MainViewModel.factory(articleRepository, settingsRepository),
-          )
-          MainScreen(
-            viewModel = viewModel,
-            onAccountClick = { backStack.add(AccountRoute) },
-            onSettingsClick = { backStack.add(SettingsRoute) },
-            accountEmail = accountProfile?.email,
-            // Reader navigation will be connected with the Reader View.
-            onArticleClick = {},
-          )
-        }
-        entry<AccountRoute> {
-          val viewModel: AccountViewModel =
-            viewModel(factory = AccountViewModel.factory(authRepository, logoutScope))
-          AccountScreen(
-            viewModel = viewModel,
-            onBack = { backStack.removeLastOrNull() },
-          )
-        }
-        entry<SettingsRoute> {
-          val viewModel: SettingsViewModel =
-            viewModel(factory = SettingsViewModel.factory(settingsRepository))
-          SettingsScreen(
-            viewModel = viewModel,
-            onBack = { backStack.removeLastOrNull() },
-          )
-        }
-      },
+      else -> NavDisplay(
+        modifier = Modifier.fillMaxSize(),
+        backStack = backStack,
+        onBack = { backStack.removeLastOrNull() },
+        transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+        popTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+        predictivePopTransitionSpec = { _ ->
+          EnterTransition.None togetherWith ExitTransition.None
+        },
+        entryDecorators = listOf(saveableStateDecorator, viewModelDecorator),
+        entryProvider = entryProvider {
+          entry<LoginRoute> {
+            val viewModel: LoginViewModel =
+              viewModel(factory = LoginViewModel.factory(authRepository))
+            val onSignInLongPress = remember(authRepository, logoutScope) {
+              createLoginLongPressAction(
+                authRepository = authRepository,
+                scope = logoutScope,
+                feedbackDispatcher = Dispatchers.Main,
+              ) { message ->
+                feedbackMessage = message
+              }
+            }
+            LoginScreen(
+              viewModel = viewModel,
+              onSignInLongPress = onSignInLongPress,
+            )
+          }
+          entry<MainRoute> {
+            val viewModel: MainViewModel = viewModel(
+              factory = MainViewModel.factory(articleRepository, settingsRepository),
+            )
+            MainScreen(
+              viewModel = viewModel,
+              onAccountClick = { backStack.add(AccountRoute) },
+              onSettingsClick = { backStack.add(SettingsRoute) },
+              accountEmail = accountProfile?.email,
+              // Reader navigation will be connected with the Reader View.
+              onArticleClick = {},
+              onToastMessageChange = onMainToastMessageChange,
+            )
+          }
+          entry<AccountRoute> {
+            val viewModel: AccountViewModel =
+              viewModel(factory = AccountViewModel.factory(authRepository, logoutScope))
+            AccountScreen(
+              viewModel = viewModel,
+              onBack = { backStack.removeLastOrNull() },
+            )
+          }
+          entry<SettingsRoute> {
+            val viewModel: SettingsViewModel =
+              viewModel(factory = SettingsViewModel.factory(settingsRepository))
+            SettingsScreen(
+              viewModel = viewModel,
+              onBack = { backStack.removeLastOrNull() },
+            )
+          }
+        },
+      )
+    }
+
+    AppFeedbackToast(
+      message = feedbackMessage,
+      isBlocked = mainToastMessage != null,
+      onDismiss = { feedbackMessage = null },
+      modifier = Modifier
+        .align(Alignment.BottomCenter)
+        .navigationBarsPadding()
+        // Clear the main screen's persistent bottom bar and system navigation inset.
+        .padding(start = 16.dp, end = 16.dp, bottom = 72.dp),
     )
   }
 }

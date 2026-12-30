@@ -13,4 +13,5 @@ fun createAppContainer(context: Context): AppContainer = AppContainer(
       htmlProvider = ArticleHtmlProvider { null },
     )
   },
+  authRepositoryDecorator = AuthRepositoryDecorator { delegate, _ -> delegate },
 )

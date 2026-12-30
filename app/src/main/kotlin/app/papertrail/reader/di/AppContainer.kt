@@ -23,7 +23,11 @@ import kotlinx.serialization.json.Json
 private val Context.settingsDataStore by preferencesDataStore(name = "papertrail-settings")
 
 /** Simple manual dependency injection — no framework. */
-class AppContainer(context: Context, articleRepositoryFactory: ArticleRepositoryFactory) {
+class AppContainer(
+  context: Context,
+  articleRepositoryFactory: ArticleRepositoryFactory,
+  authRepositoryDecorator: AuthRepositoryDecorator,
+) {
 
   private val appContext = context.applicationContext
   private val isDebugBuild =
@@ -50,9 +54,12 @@ class AppContainer(context: Context, articleRepositoryFactory: ArticleRepository
     appContext.settingsDataStore,
   )
 
-  val authRepository: AuthRepository = OAuthAuthRepository(
-    tokenStorage = TokenStorage(appContext),
-    oAuthClient = OAuthClient(httpClient),
-    accountDataWipe = AccountDataWipe { articleRepository.clearCache() },
+  val authRepository: AuthRepository = authRepositoryDecorator.decorate(
+    OAuthAuthRepository(
+      tokenStorage = TokenStorage(appContext),
+      oAuthClient = OAuthClient(httpClient),
+      accountDataWipe = AccountDataWipe { articleRepository.clearCache() },
+    ),
+    articleRepository,
   )
 }

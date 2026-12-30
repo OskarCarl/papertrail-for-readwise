@@ -39,6 +39,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -82,11 +84,18 @@ fun MainScreen(
   onSettingsClick: () -> Unit = {},
   accountEmail: String? = null,
   onArticleClick: (String) -> Unit = {},
+  onToastMessageChange: (MainToastMessage?) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val toastMessage by viewModel.toastMessage.collectAsStateWithLifecycle()
   val articles = viewModel.articles.collectAsLazyPagingItems()
+  LaunchedEffect(toastMessage, onToastMessageChange) {
+    onToastMessageChange(toastMessage)
+  }
+  DisposableEffect(onToastMessageChange) {
+    onDispose { onToastMessageChange(null) }
+  }
   val currentUiState = uiState
   if (currentUiState == null) {
     Scaffold(modifier = modifier) { innerPadding ->
@@ -188,15 +197,18 @@ internal fun MainContent(
           }
         }
       }
-      toastMessage?.let { message ->
-        key(message.id) {
+      val toastText = toastMessage?.let { message ->
+        stringResource(
+          when (message.type) {
+            MainToastType.REFRESH_COMPLETE -> R.string.refresh_complete
+            MainToastType.REFRESH_FAILED -> R.string.refresh_failed
+          },
+        )
+      }
+      toastText?.let { text ->
+        key(toastMessage?.id ?: text) {
           EinkToast(
-            text = stringResource(
-              when (message.type) {
-                MainToastType.REFRESH_COMPLETE -> R.string.refresh_complete
-                MainToastType.REFRESH_FAILED -> R.string.refresh_failed
-              },
-            ),
+            text = text,
             modifier = Modifier
               .align(Alignment.BottomCenter)
               .padding(horizontal = 16.dp),

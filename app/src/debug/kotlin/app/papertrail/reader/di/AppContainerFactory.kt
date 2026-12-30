@@ -1,6 +1,7 @@
 package app.papertrail.reader.di
 
 import android.content.Context
+import app.papertrail.reader.auth.DebugAuthRepository
 import app.papertrail.reader.data.RoomArticleRepository
 import app.papertrail.reader.data.SampleArticleHtmlProvider
 import app.papertrail.reader.data.SampleArticleRepository
@@ -15,5 +16,8 @@ fun createAppContainer(context: Context): AppContainer = AppContainer(
       htmlProvider = SampleArticleHtmlProvider(),
     )
     SampleArticleRepository(articleDao, repository)
+  },
+  authRepositoryDecorator = AuthRepositoryDecorator { delegate, articleRepository ->
+    DebugAuthRepository(context, delegate, articleRepository)
   },
 )

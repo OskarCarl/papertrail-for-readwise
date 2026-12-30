@@ -23,8 +23,14 @@ import app.papertrail.reader.auth.model.AuthState
 import app.papertrail.reader.ui.eink.EinkButton
 import app.papertrail.reader.ui.eink.PapertrailTheme
 
+private const val SIGN_IN_LONG_PRESS_TIMEOUT_MILLIS = 2_000L
+
 @Composable
-fun LoginScreen(viewModel: LoginViewModel, modifier: Modifier = Modifier) {
+fun LoginScreen(
+  viewModel: LoginViewModel,
+  onSignInLongPress: (() -> Unit)? = null,
+  modifier: Modifier = Modifier,
+) {
   val context = LocalContext.current
   val authState by viewModel.authState.collectAsStateWithLifecycle()
   val loginInProgress by viewModel.loginInProgress.collectAsStateWithLifecycle()
@@ -42,15 +48,17 @@ fun LoginScreen(viewModel: LoginViewModel, modifier: Modifier = Modifier) {
           .launchUrl(context, Uri.parse(url))
       }
     },
+    onSignInLongPress = onSignInLongPress,
     modifier = modifier,
   )
 }
 
 @Composable
-private fun LoginContent(
+internal fun LoginContent(
   authState: AuthState,
   loginInProgress: Boolean,
   onSignIn: () -> Unit,
+  onSignInLongPress: (() -> Unit)? = null,
   modifier: Modifier = Modifier,
 ) {
   Scaffold(modifier = modifier) { innerPadding ->
@@ -84,6 +92,8 @@ private fun LoginContent(
           if (loginInProgress) R.string.login_in_progress else R.string.sign_in_with_readwise,
         ),
         onClick = onSignIn,
+        onLongClick = onSignInLongPress,
+        longPressTimeoutMillis = SIGN_IN_LONG_PRESS_TIMEOUT_MILLIS,
         enabled = !loginInProgress,
         modifier = Modifier.padding(top = 32.dp),
       )
