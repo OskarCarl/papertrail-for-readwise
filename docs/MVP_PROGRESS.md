@@ -1,0 +1,110 @@
+# MVP Progress
+
+Track implementation progress against [ADR-0001](adr/0001-mvp-scope.md) and the ADRs that refine it. Last reviewed **2026-12-30** against `main` at `31693ee`.
+
+**Status meanings:**
+
+- [x] **Done** — implemented and usable in the relevant build variant.
+- [~] **Partial** — some infrastructure or UI exists, but the feature is not complete end to end.
+- [ ] **Not implemented** — no user-facing implementation yet.
+
+Commit hashes are evidence, not proof by themselves. Current source was also checked so that sample-data UI, tests, and stubs are not mistaken for completed release features. ADR-0001 says the **P0 features are sufficient for the initial release**; P1 and P2 are follow-ups, not release blockers.
+
+## P0 — Must have for the MVP
+
+### 1. OAuth login
+
+- [x] **Browser-based OAuth 2.0 + PKCE login**, dynamic client registration, secure token storage, and token refresh (ADR-0003, ADR-0029, ADR-0030).
+- [x] **Verified account identity and session isolation**, including same-account cache preservation and different-account wiping (ADR-0033).
+
+Evidence: `407bef3` (OAuth flow), `39df1da` (verified identity), `a019f0c` (Account page), `5dfbce8` (wipe lifecycle tests).
+
+### 2. Browse articles
+
+- [~] **List articles by Inbox, Later, Archive, and Feed with title, author, and reading time** (ADR-0001, ADR-0002, ADR-0009).
+  - [x] Adaptive Main View, location selection, article metadata rows, and Feed unread filtering.
+  - [x] Local Room metadata queries with Paging 3 and deterministic ordering (ADR-0032).
+  - [ ] Reader REST API v3 list synchronization, cursor pagination, and release repository wiring (ADR-0002, ADR-0010, ADR-0032).
+
+Evidence: `50bc5bd` (Main View), `444fe2d` (cache and paging), `9f516fe` (unread filtering and progress display). `ArticleRepository.kt` currently states that Reader API synchronization is not wired; the debug build uses sample articles.
+
+### 3. Read articles
+
+- [ ] **Open an article and display its full content in a clean, e-ink-optimized Reader View** (ADR-0001, ADR-0009, ADR-0012, ADR-0024).
+  - [ ] Add Reader View navigation and connect Main View article clicks.
+  - [ ] Implement the Ksoup allowlist sanitizer and native Compose block renderer; do not use a WebView for curated articles.
+  - [ ] Implement page-based navigation, line/image-aware page breaks, configurable overlap, large page-turn zones, and physical button support.
+  - [ ] Preserve reading position with block/offset anchors; show page count and continuation indicators.
+  - [ ] Add baseline secure image loading, aspect-ratio-aware placeholders, and tap-to-retry (ADR-0021, ADR-0023, ADR-0024).
+  - [ ] Hide system UI while reading and support the specified temporary reveal and predictable Back behavior (ADR-0009).
+
+`PapertrailApp.kt` currently has no Reader route and passes an empty `onArticleClick` callback. No reader renderer or pagination engine exists yet.
+
+### 4. Offline reading
+
+- [~] **Make downloaded articles available without network** (ADR-0001, ADR-0010, ADR-0032).
+  - [x] Room metadata plus file-backed HTML storage, atomic content writes, startup reconciliation, local paging, and account-data wiping.
+  - [x] Persistent master/per-location HTML prefetch policy controls (ADR-0022, ADR-0036).
+  - [ ] Connect real Readwise HTML responses to the cache; the release HTML provider currently returns `null`.
+  - [ ] Implement on-demand HTML fetching when an uncached article is opened.
+  - [ ] Implement background, newest-first, batched prefetch (`withHtmlContent=true`, `limit=100`) that honors the saved policy and location priority (ADR-0010, ADR-0011, ADR-0022, ADR-0036).
+  - [ ] Add rate-limit budgeting, `Retry-After`/backoff, persistent retry state, sync progress, and offline availability indicators (ADR-0011, ADR-0018).
+  - [ ] Add storage limits and priority/LRU eviction for article content and images (ADR-0010, ADR-0021).
+
+Evidence: `444fe2d` (offline cache and paging), `fdf0222` (cache tests), `a51e65f` and `2802a7e` (prefetch preferences and Settings UI). ADR-0036 explicitly describes these preferences as input to a future background sync consumer.
+
+### 5. Manual refresh
+
+- [~] **Provide an explicit refresh action that syncs the latest articles** (ADR-0001, ADR-0009, ADR-0010, ADR-0034).
+  - [x] Refresh action in the Main View overflow menu, busy/error state, and e-ink success/failure toasts.
+  - [ ] Connect refresh to Reader API metadata synchronization and trigger the enabled prefetch work.
+  - [ ] Add automatic foreground metadata sync when the last sync is more than 15 minutes old (ADR-0010, ADR-0011).
+
+Evidence: `50bc5bd`, `444fe2d`, and `7ce08d0`. At present, release refresh reconciles local cache state rather than fetching latest articles; debug refresh uses the sample repository.
+
+## P1 — Should have after P0
+
+- [ ] **Move articles** between Inbox, Later, and Archive from the Reader View, with API updates and e-ink-appropriate confirmation (ADR-0001, ADR-0009, ADR-0012).
+- [~] **Track and sync reading progress** (ADR-0001, ADR-0010, ADR-0024).
+  - [x] Display article reading-progress indicators and use progress for the Feed viewed/unread filter.
+  - [ ] Capture Reader View anchor positions locally and synchronize progress bidirectionally.
+
+  Evidence: `9f516fe` implements list display/filtering only.
+- [ ] **Adjustable typography**: serif body text, font size, line spacing, margins, alignment, and independent Reader/WebView page-turn overlap settings (ADR-0001, ADR-0012, ADR-0015). The current Settings page contains Feed and prefetch controls only.
+- [ ] **Save and open links** from the Reader View (ADR-0001, ADR-0014).
+  - [ ] Add the Open/Save dialog and Readwise save API integration.
+  - [ ] Add the internal WebView with its e-ink, ad-blocking, offline, and navigation behavior (ADR-0015, ADR-0016, ADR-0019).
+  - [ ] Add the persistent offline save queue and connectivity/login/foreground draining (ADR-0020).
+
+## P2 — Could have after P1
+
+- [ ] **Highlights** — view and create highlights (ADR-0001).
+- [ ] **Search** — search across downloaded articles (ADR-0001).
+- [ ] **Tags** — filter by tags and add/remove tags from Main View and Reader View dialogs, including autocomplete and API updates (ADR-0001, ADR-0017).
+
+## Cross-cutting progress
+
+- [x] **Native Android foundation**: Kotlin/Compose, repository-root Gradle build, SDK 35 target, Ktor, and Navigation 3 (ADR-0004, ADR-0027, ADR-0028, ADR-0030). Evidence: `84d6fa2`, `0c7c6e1`, `defc252`, `407bef3`.
+- [x] **No Google Play Services, analytics, or automatic crash reporting dependencies** (ADR-0005, ADR-0006). Preserve these constraints as features are added.
+- [x] **Adaptive e-ink Main/Settings UI and shared controls**: high contrast, large touch targets, pressed feedback, overflow menus, switches, expansion panels, segmented buttons, and toast styling (ADR-0012, ADR-0031, ADR-0034, ADR-0035, ADR-0037, ADR-0038). Evidence: `50bc5bd`, `7ce08d0`, `1eca08d`, `2802a7e`, `e6ff353`, `51bfcd4`.
+- [~] **Account destination and account-scoped cache lifecycle** (ADR-0025, ADR-0033). The Account page, verified identity, local logout/account-switch wiping, and settings retention are implemented; best-effort server-side token revocation remains a TODO. Evidence: `39df1da`, `a019f0c`, `5dfbce8`. Account statistics remain intentionally marked “Not available yet” until their data sources exist.
+- [x] **Debug-only local sample login and sample article fixtures** (proposed ADR-0039). Evidence: `8eca712`, `f2f3801`. This is development support, not a release MVP requirement.
+- [ ] **Connectivity detection and status notifications**: shared network state, persistent online/offline indicator, debounced/flaky-connection notifications, and Reader View deferral (ADR-0018). Only the shared toast presentation is currently implemented.
+- [ ] **Remaining Settings destination content**: About/licenses and the user-initiated Report action that previews anonymized debug information before opening the user's email client (ADR-0006, ADR-0009).
+- [ ] **Optional reader-only image processing**: off by default, with live previews, contrast/brightness/sharpening/dithering controls, +/- buttons, reset, and persistence (ADR-0013). This is not a P0 release blocker.
+- [ ] **Optional secure image prefetch**: default off, WiFi-only by default, scoped to cached HTML in enabled categories, with validated downloads and shared ad/tracker filtering (ADR-0016, ADR-0021, ADR-0022, ADR-0023).
+
+## MVP verification
+
+Before calling the P0 release complete, verify the finished features on a physical API-35 Boox and representative older supported devices (ADR-0008, ADR-0027):
+
+- [ ] Large-library paging without loading HTML into list rows (ADR-0032).
+- [ ] Airplane-mode reading of downloaded articles and online on-demand fetching of uncached articles (ADR-0010).
+- [ ] Process death/restoration and reading-position preservation (ADR-0024, ADR-0032).
+- [ ] Simulated `429` responses, retry/backoff, and persistent re-queueing (ADR-0011).
+- [ ] Same-account re-login cache preservation and different-account data wiping (ADR-0025, ADR-0033).
+- [ ] Small, medium, and large screen layouts with large-font and keyboard/D-pad accessibility checks (ADR-0012).
+
+## Explicitly out of MVP scope
+
+Per ADR-0001: daily review/spaced repetition, PDF/EPUB rendering, social features, AI features, and writing/notes editing.

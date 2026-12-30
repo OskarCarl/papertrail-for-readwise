@@ -126,6 +126,7 @@ The `poc/` directory contains a working Python implementation of the OAuth flow 
 
 ## When Adding New Features
 
-1. Check if an ADR covers this area — if not, propose one. **Read `docs/adr/README.md` first** for the index, format, acceptance policy, and immutability rules before creating or modifying any ADR.
-2. Update `docs/API_KNOWLEDGE.md` if you discover new API behavior
-3. Reference `poc/` for implementation patterns when building equivalent Kotlin code
+1. Read `docs/MVP_PROGRESS.md` to identify the relevant MVP requirements and current implementation status. Update the tracker when feature work changes that status, using git commits as evidence.
+2. Check if an ADR covers this area — if not, propose one. **Read `docs/adr/README.md` first** for the index, format, acceptance policy, and immutability rules before creating or modifying any ADR.
+3. Update `docs/API_KNOWLEDGE.md` if you discover new API behavior
+4. Reference `poc/` for implementation patterns when building equivalent Kotlin code
