@@ -1,6 +1,5 @@
 package app.papertrail.reader.ui.main
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -47,12 +46,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -77,6 +72,7 @@ import app.papertrail.reader.data.ArticleLocation
 import app.papertrail.reader.data.SampleArticles
 import app.papertrail.reader.ui.eink.EinkBlack
 import app.papertrail.reader.ui.eink.EinkPopupMenu
+import app.papertrail.reader.ui.eink.EinkSwitch
 import app.papertrail.reader.ui.eink.EinkToast
 import app.papertrail.reader.ui.eink.EinkWhite
 import app.papertrail.reader.ui.eink.PapertrailTheme
@@ -88,6 +84,7 @@ import kotlinx.coroutines.flow.flowOf
 fun MainScreen(
   viewModel: MainViewModel,
   onAccountClick: () -> Unit = {},
+  onSettingsClick: () -> Unit = {},
   accountEmail: String? = null,
   onArticleClick: (String) -> Unit = {},
   modifier: Modifier = Modifier,
@@ -95,18 +92,29 @@ fun MainScreen(
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val toastMessage by viewModel.toastMessage.collectAsStateWithLifecycle()
   val articles = viewModel.articles.collectAsLazyPagingItems()
-  MainContent(
-    uiState = uiState,
-    toastMessage = toastMessage,
-    articles = articles,
-    onLocationSelected = viewModel::selectLocation,
-    onShowViewedFeedItemsChange = viewModel::setShowViewedFeedItems,
-    onRefresh = viewModel::refresh,
-    onArticleClick = onArticleClick,
-    onAccountClick = onAccountClick,
-    accountEmail = accountEmail,
-    modifier = modifier,
-  )
+  val currentUiState = uiState
+  if (currentUiState == null) {
+    Scaffold(modifier = modifier) { innerPadding ->
+      ListMessage(
+        message = stringResource(R.string.loading_settings),
+        modifier = Modifier.padding(innerPadding),
+      )
+    }
+  } else {
+    MainContent(
+      uiState = currentUiState,
+      toastMessage = toastMessage,
+      articles = articles,
+      onLocationSelected = viewModel::selectLocation,
+      onShowViewedFeedItemsChange = viewModel::setShowViewedFeedItems,
+      onRefresh = viewModel::refresh,
+      onArticleClick = onArticleClick,
+      onAccountClick = onAccountClick,
+      onSettingsClick = onSettingsClick,
+      accountEmail = accountEmail,
+      modifier = modifier,
+    )
+  }
 }
 
 @Composable
@@ -119,6 +127,7 @@ internal fun MainContent(
   onRefresh: () -> Unit,
   onArticleClick: (String) -> Unit,
   onAccountClick: () -> Unit,
+  onSettingsClick: () -> Unit,
   accountEmail: String? = null,
   modifier: Modifier = Modifier,
 ) {
@@ -133,6 +142,7 @@ internal fun MainContent(
         onShowViewedFeedItemsChange = onShowViewedFeedItemsChange,
         onRefresh = onRefresh,
         onAccountClick = onAccountClick,
+        onSettingsClick = onSettingsClick,
         accountEmail = accountEmail,
       )
     },
@@ -239,59 +249,6 @@ private fun UnreadOnlyMenuItem(checked: Boolean, onCheckedChange: (Boolean) -> U
   }
 }
 
-/** A binary switch with immediate state changes and no animation (ADR-0012). */
-@Composable
-private fun EinkSwitch(
-  checked: Boolean,
-  contentColor: Color,
-  pressed: Boolean,
-  modifier: Modifier = Modifier,
-) {
-  Canvas(modifier = modifier.size(width = 44.dp, height = 26.dp)) {
-    val trackColor = if (pressed) EinkBlack else EinkWhite
-    val strokeWidth = 2.dp.toPx()
-    val thumbRadius = 9.dp.toPx()
-    val thumbInset = 4.dp.toPx()
-    val cornerRadius = CornerRadius(size.height / 2)
-    val centerY = size.height / 2
-    val centerX = if (checked) {
-      size.width - thumbInset - thumbRadius
-    } else {
-      thumbInset + thumbRadius
-    }
-
-    drawRoundRect(
-      color = trackColor,
-      topLeft = Offset.Zero,
-      size = size,
-      cornerRadius = cornerRadius,
-    )
-    drawRoundRect(
-      color = contentColor,
-      topLeft = Offset(strokeWidth / 2, strokeWidth / 2),
-      size = Size(
-        width = size.width - strokeWidth,
-        height = size.height - strokeWidth,
-      ),
-      cornerRadius = cornerRadius,
-      style = Stroke(width = strokeWidth),
-    )
-    drawCircle(
-      color = if (checked) contentColor else trackColor,
-      radius = thumbRadius,
-      center = Offset(centerX, centerY),
-    )
-    if (!checked) {
-      drawCircle(
-        color = contentColor,
-        radius = thumbRadius - strokeWidth / 2,
-        center = Offset(centerX, centerY),
-        style = Stroke(width = strokeWidth),
-      )
-    }
-  }
-}
-
 @Composable
 private fun MainBottomBar(
   selectedLocation: ArticleLocation,
@@ -301,6 +258,7 @@ private fun MainBottomBar(
   onShowViewedFeedItemsChange: (Boolean) -> Unit,
   onRefresh: () -> Unit,
   onAccountClick: () -> Unit,
+  onSettingsClick: () -> Unit,
   accountEmail: String?,
 ) {
   var menuExpanded by remember { mutableStateOf(false) }
@@ -366,6 +324,22 @@ private fun MainBottomBar(
             modifier = Modifier.padding(horizontal = 16.dp),
             thickness = 1.dp,
             color = EinkBlack,
+          )
+          DropdownMenuItem(
+            text = {
+              Text(
+                text = stringResource(R.string.settings),
+                style = MaterialTheme.typography.bodyLarge,
+              )
+            },
+            onClick = {
+              menuExpanded = false
+              onSettingsClick()
+            },
+            modifier = Modifier
+              .defaultMinSize(minWidth = 240.dp)
+              .heightIn(min = 56.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
           )
           DropdownMenuItem(
             text = {
@@ -803,9 +777,9 @@ internal fun clockLoaderIcon(progress: Double): Int {
 }
 
 @Composable
-private fun ListMessage(message: String) {
+private fun ListMessage(message: String, modifier: Modifier = Modifier) {
   Box(
-    modifier = Modifier
+    modifier = modifier
       .fillMaxSize()
       .padding(32.dp),
     contentAlignment = Alignment.Center,
@@ -901,6 +875,7 @@ fun MainScreenPreview() {
       onRefresh = {},
       onArticleClick = {},
       onAccountClick = {},
+      onSettingsClick = {},
       accountEmail = "reader@example.com",
     )
   }

@@ -11,6 +11,7 @@ import androidx.paging.cachedIn
 import app.papertrail.reader.data.Article
 import app.papertrail.reader.data.ArticleLocation
 import app.papertrail.reader.data.ArticleRepository
+import app.papertrail.reader.settings.SettingsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -21,7 +22,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -42,6 +46,7 @@ data class MainToastMessage(val id: Long, val type: MainToastType)
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainViewModel(
   private val articleRepository: ArticleRepository,
+  private val settingsRepository: SettingsRepository,
   private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
@@ -50,9 +55,15 @@ class MainViewModel(
       ?.let(ArticleLocation::fromApiValue)
       ?: ArticleLocation.INBOX,
   )
-  private val showViewedFeedItems = MutableStateFlow(
-    savedStateHandle.get<Boolean>(SHOW_VIEWED_FEED_ITEMS_KEY) ?: false,
+  private val settings = settingsRepository.settings.stateIn(
+    scope = viewModelScope,
+    started = SharingStarted.Eagerly,
+    initialValue = null,
   )
+  private val unreadOnlyFeed = settings
+    .filterNotNull()
+    .map { it.unreadOnlyFeed }
+    .distinctUntilChanged()
   private val isRefreshing = MutableStateFlow(false)
   private val refreshFailed = MutableStateFlow(false)
   private val _toastMessage = MutableStateFlow<MainToastMessage?>(null)
@@ -64,35 +75,32 @@ class MainViewModel(
 
   val articles: Flow<PagingData<Article>> = combine(
     selectedLocation,
-    showViewedFeedItems,
-  ) { location, showViewed -> location to showViewed }
-    .flatMapLatest { (location, showViewed) ->
+    unreadOnlyFeed,
+  ) { location, unreadOnly -> location to unreadOnly }
+    .flatMapLatest { (location, unreadOnly) ->
       articleRepository.observeArticles(
         location = location,
-        includeViewed = showViewed || location != ArticleLocation.FEED,
+        includeViewed = !unreadOnly || location != ArticleLocation.FEED,
       )
     }
     .cachedIn(viewModelScope)
 
-  val uiState: StateFlow<MainUiState> = combine(
+  val uiState: StateFlow<MainUiState?> = combine(
     selectedLocation,
-    showViewedFeedItems,
+    unreadOnlyFeed,
     isRefreshing,
     refreshFailed,
-  ) { location, showViewed, refreshing, failed ->
+  ) { location, unreadOnly, refreshing, failed ->
     MainUiState(
       selectedLocation = location,
-      showViewedFeedItems = showViewed,
+      showViewedFeedItems = !unreadOnly,
       isRefreshing = refreshing,
       refreshFailed = failed,
     )
   }.stateIn(
     scope = viewModelScope,
     started = SharingStarted.Eagerly,
-    initialValue = MainUiState(
-      selectedLocation = selectedLocation.value,
-      showViewedFeedItems = showViewedFeedItems.value,
-    ),
+    initialValue = null,
   )
 
   fun selectLocation(location: ArticleLocation) {
@@ -101,8 +109,9 @@ class MainViewModel(
   }
 
   fun setShowViewedFeedItems(show: Boolean) {
-    savedStateHandle[SHOW_VIEWED_FEED_ITEMS_KEY] = show
-    showViewedFeedItems.value = show
+    viewModelScope.launch {
+      settingsRepository.setUnreadOnlyFeed(!show)
+    }
   }
 
   fun refresh() {
@@ -151,13 +160,13 @@ class MainViewModel(
 
   companion object {
     internal const val SELECTED_LOCATION_KEY = "selected_location"
-    internal const val SHOW_VIEWED_FEED_ITEMS_KEY = "show_viewed_feed_items"
     internal const val TOAST_MIN_DURATION_MS = 2_000L
 
-    fun factory(articleRepository: ArticleRepository) = viewModelFactory {
-      initializer {
-        MainViewModel(articleRepository, createSavedStateHandle())
+    fun factory(articleRepository: ArticleRepository, settingsRepository: SettingsRepository) =
+      viewModelFactory {
+        initializer {
+          MainViewModel(articleRepository, settingsRepository, createSavedStateHandle())
+        }
       }
-    }
   }
 }

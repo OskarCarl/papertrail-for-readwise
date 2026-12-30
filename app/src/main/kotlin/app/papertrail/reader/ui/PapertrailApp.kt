@@ -20,12 +20,15 @@ import app.papertrail.reader.R
 import app.papertrail.reader.auth.AuthRepository
 import app.papertrail.reader.auth.model.AuthState
 import app.papertrail.reader.data.ArticleRepository
+import app.papertrail.reader.settings.SettingsRepository
 import app.papertrail.reader.ui.account.AccountScreen
 import app.papertrail.reader.ui.account.AccountViewModel
 import app.papertrail.reader.ui.login.LoginScreen
 import app.papertrail.reader.ui.login.LoginViewModel
 import app.papertrail.reader.ui.main.MainScreen
 import app.papertrail.reader.ui.main.MainViewModel
+import app.papertrail.reader.ui.settings.SettingsScreen
+import app.papertrail.reader.ui.settings.SettingsViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.serialization.Serializable
 
@@ -38,10 +41,14 @@ object MainRoute : NavKey
 @Serializable
 object AccountRoute : NavKey
 
+@Serializable
+object SettingsRoute : NavKey
+
 @Composable
 fun PapertrailApp(
   authRepository: AuthRepository,
   articleRepository: ArticleRepository,
+  settingsRepository: SettingsRepository,
   logoutScope: CoroutineScope,
 ) {
   val authState by authRepository.state.collectAsStateWithLifecycle()
@@ -89,11 +96,13 @@ fun PapertrailApp(
           LoginScreen(viewModel)
         }
         entry<MainRoute> {
-          val viewModel: MainViewModel =
-            viewModel(factory = MainViewModel.factory(articleRepository))
+          val viewModel: MainViewModel = viewModel(
+            factory = MainViewModel.factory(articleRepository, settingsRepository),
+          )
           MainScreen(
             viewModel = viewModel,
             onAccountClick = { backStack.add(AccountRoute) },
+            onSettingsClick = { backStack.add(SettingsRoute) },
             accountEmail = accountProfile?.email,
             // Reader navigation will be connected with the Reader View.
             onArticleClick = {},
@@ -103,6 +112,14 @@ fun PapertrailApp(
           val viewModel: AccountViewModel =
             viewModel(factory = AccountViewModel.factory(authRepository, logoutScope))
           AccountScreen(
+            viewModel = viewModel,
+            onBack = { backStack.removeLastOrNull() },
+          )
+        }
+        entry<SettingsRoute> {
+          val viewModel: SettingsViewModel =
+            viewModel(factory = SettingsViewModel.factory(settingsRepository))
+          SettingsScreen(
             viewModel = viewModel,
             onBack = { backStack.removeLastOrNull() },
           )
