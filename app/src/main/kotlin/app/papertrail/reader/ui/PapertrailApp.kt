@@ -40,6 +40,8 @@ import app.papertrail.reader.ui.login.createLoginLongPressAction
 import app.papertrail.reader.ui.main.MainScreen
 import app.papertrail.reader.ui.main.MainToastMessage
 import app.papertrail.reader.ui.main.MainViewModel
+import app.papertrail.reader.ui.reader.ReaderScreen
+import app.papertrail.reader.ui.reader.ReaderViewModel
 import app.papertrail.reader.ui.settings.SettingsScreen
 import app.papertrail.reader.ui.settings.SettingsViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -60,6 +62,9 @@ object SettingsRoute : NavKey
 
 @Serializable
 object AboutRoute : NavKey
+
+@Serializable
+data class ReaderRoute(val articleId: String) : NavKey
 
 @Composable
 fun PapertrailApp(
@@ -83,11 +88,14 @@ fun PapertrailApp(
 
   // Auth state is the source of truth for the top-level destination. Login
   // clears the back stack so Back never returns to the Login screen (ADR-0030).
+  // An authenticated stack restored after a configuration change is left intact.
   LaunchedEffect(authState) {
     when (authState) {
       AuthState.LoggedIn -> {
-        backStack.clear()
-        backStack.add(MainRoute)
+        if (backStack.isEmpty() || backStack.lastOrNull() == LoginRoute) {
+          backStack.clear()
+          backStack.add(MainRoute)
+        }
       }
 
       AuthState.LoggedOut -> {
@@ -142,8 +150,7 @@ fun PapertrailApp(
               onAccountClick = { backStack.add(AccountRoute) },
               onSettingsClick = { backStack.add(SettingsRoute) },
               accountEmail = accountProfile?.email,
-              // Reader navigation will be connected with the Reader View.
-              onArticleClick = {},
+              onArticleClick = { articleId -> backStack.add(ReaderRoute(articleId)) },
               onToastMessageChange = onMainToastMessageChange,
             )
           }
@@ -166,6 +173,19 @@ fun PapertrailApp(
           }
           entry<AboutRoute> {
             AboutScreen(onBack = { backStack.removeLastOrNull() })
+          }
+          entry<ReaderRoute> { route ->
+            val viewModel: ReaderViewModel = viewModel(
+              factory = ReaderViewModel.factory(
+                articleRepository = articleRepository,
+                settingsRepository = settingsRepository,
+                articleId = route.articleId,
+              ),
+            )
+            ReaderScreen(
+              viewModel = viewModel,
+              onBack = { backStack.removeLastOrNull() },
+            )
           }
         },
       )

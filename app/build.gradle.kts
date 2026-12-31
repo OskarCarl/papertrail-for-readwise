@@ -155,6 +155,8 @@ dependencies {
   implementation(libs.ktor.client.content.negotiation)
   implementation(libs.ktor.serialization.kotlinx.json)
   implementation(libs.kotlinx.serialization.json)
+  // Native article HTML parsing; no WebView or JavaScript (ADR-0024).
+  implementation(libs.ksoup)
 
   // Room local caching and bounded, metadata-only lists (ADR-0010, ADR-0032)
   implementation(libs.androidx.room.runtime)

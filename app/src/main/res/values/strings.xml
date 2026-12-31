@@ -70,4 +70,14 @@
     </plurals>
     <string name="expanded">Expanded</string>
     <string name="collapsed">Collapsed</string>
+    <string name="loading_article">Loading article…</string>
+    <string name="reader_article_not_found">This article is no longer available in the local library.</string>
+    <string name="reader_content_unavailable">Article text is not available offline. Reconnect and sync this article before reading.</string>
+    <string name="reader_content_empty">This article does not contain any readable text.</string>
+    <string name="reader_load_failed">Couldn’t open this article. Use Retry to try again.</string>
+    <string name="reader_previous_page">Previous page</string>
+    <string name="reader_next_page">Next page</string>
+    <string name="reader_page_count">Page %1$d of %2$d</string>
+    <string name="reader_show_controls">Show reader controls</string>
+    <string name="reader_hide_controls">Hide reader controls</string>
 </resources>
