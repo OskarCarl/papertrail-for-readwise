@@ -1,0 +1,16 @@
+{
+  "uniqueId": "app.papertrail.fonts:opendyslexic",
+  "artifactVersion": "0.910.12-rc2 (449a41b)",
+  "name": "OpenDyslexic",
+  "description": "Bundled offline reader font. OFL OTFs from opendyslexic-0.910.12-rc2-2019.10.17.zip; Reserved Font Name OpenDyslexic. Pinned source: https://github.com/antijingoist/opendyslexic/tree/449a41bbc25f7363c540ad112dfcef2f7b340c0a",
+  "website": "https://github.com/antijingoist/opendyslexic/tree/449a41bbc25f7363c540ad112dfcef2f7b340c0a",
+  "developers": [
+    {
+      "name": "Copyright © 2019 by Abbie Gonzalez. All rights reserved."
+    }
+  ],
+  "licenses": [
+    "OFL-1.1-opendyslexic"
+  ],
+  "tag": "font"
+}

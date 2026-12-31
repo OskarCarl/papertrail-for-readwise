@@ -60,4 +60,22 @@ class EinkButtonTest {
     assertEquals(0, clicks)
     assertEquals(0, longClicks)
   }
+
+  @Test
+  fun disabledColorsUseGrayBorderAndIconWithBlackText() {
+    val colors = einkButtonColors(enabled = false, highlighted = false)
+
+    assertEquals(EinkDisabledContent, colors.border)
+    assertEquals(EinkDisabledContent, colors.icon)
+    assertEquals(EinkBlack, colors.text)
+  }
+
+  @Test
+  fun enabledPressedColorsRemainInverted() {
+    val colors = einkButtonColors(enabled = true, highlighted = true)
+
+    assertEquals(EinkBlack, colors.border)
+    assertEquals(EinkWhite, colors.icon)
+    assertEquals(EinkWhite, colors.text)
+  }
 }

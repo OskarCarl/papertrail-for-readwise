@@ -5,6 +5,7 @@ import app.papertrail.reader.data.ArticleLocation
 data class AppSettings(
   val unreadOnlyFeed: Boolean = true,
   val prefetch: PrefetchSettings = PrefetchSettings(),
+  val reader: ReaderSettings = ReaderSettings(),
 )
 
 data class PrefetchSettings(

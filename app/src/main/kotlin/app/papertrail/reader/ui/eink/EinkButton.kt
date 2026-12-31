@@ -10,6 +10,7 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
@@ -25,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
@@ -39,6 +41,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.withTimeout
 
+internal data class EinkButtonColors(val border: Color, val icon: Color, val text: Color)
+
+internal fun einkButtonColors(enabled: Boolean, highlighted: Boolean): EinkButtonColors {
+  val contentColor = if (highlighted) EinkWhite else EinkBlack
+  return EinkButtonColors(
+    border = if (enabled) EinkBlack else EinkDisabledContent,
+    icon = if (enabled) contentColor else EinkDisabledContent,
+    text = contentColor,
+  )
+}
+
 /** Outlined text/icon button with non-animated, monochrome press feedback. */
 @Composable
 internal fun EinkButton(
@@ -49,6 +62,7 @@ internal fun EinkButton(
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
   shape: Shape = EinkFullRoundShape,
+  contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
   icon: ImageVector? = null,
   iconContentDescription: String? = null,
 ) {
@@ -73,6 +87,7 @@ internal fun EinkButton(
     )
   }
 
+  val colors = einkButtonColors(enabled = enabled, highlighted = highlighted)
   Box(
     modifier = modifier
       .heightIn(min = 56.dp)
@@ -83,14 +98,13 @@ internal fun EinkButton(
       )
       .border(
         width = 2.dp,
-        color = EinkBlack,
+        color = colors.border,
         shape = shape,
       )
       .then(clickModifier)
-      .padding(horizontal = 24.dp, vertical = 12.dp),
+      .padding(contentPadding),
     contentAlignment = Alignment.Center,
   ) {
-    val contentColor = if (highlighted) EinkWhite else EinkBlack
     Row(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.Center,
@@ -99,7 +113,7 @@ internal fun EinkButton(
         Icon(
           imageVector = icon,
           contentDescription = iconContentDescription,
-          tint = contentColor,
+          tint = colors.icon,
           modifier = Modifier.size(24.dp),
         )
         if (text != null) Spacer(Modifier.width(8.dp))
@@ -107,7 +121,7 @@ internal fun EinkButton(
       if (text != null) {
         Text(
           text = text,
-          color = contentColor,
+          color = colors.text,
           style = MaterialTheme.typography.labelLarge,
           textAlign = TextAlign.Center,
         )

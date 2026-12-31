@@ -1,0 +1,16 @@
+{
+  "uniqueId": "app.papertrail.fonts:piazzolla",
+  "artifactVersion": "2.005 (fbd775f)",
+  "name": "Piazzolla",
+  "description": "Bundled offline reader font. Unmodified static Regular, Bold, Italic, and Bold Italic fonts. Pinned source: https://github.com/huertatipografica/piazzolla/tree/fbd775f98a0a27570de0eaf20206860021c68b6b",
+  "website": "https://github.com/huertatipografica/piazzolla/tree/fbd775f98a0a27570de0eaf20206860021c68b6b",
+  "developers": [
+    {
+      "name": "Copyright 2018 The Piazzolla Project Authors (https://github.com/huertatipografica/piazzolla)"
+    }
+  ],
+  "licenses": [
+    "OFL-1.1-piazzolla"
+  ],
+  "tag": "font"
+}

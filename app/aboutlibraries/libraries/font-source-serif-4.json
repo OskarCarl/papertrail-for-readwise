@@ -1,0 +1,16 @@
+{
+  "uniqueId": "app.papertrail.fonts:source-serif-4",
+  "artifactVersion": "4.005 (2823e99)",
+  "name": "Source Serif 4",
+  "description": "Bundled offline reader font. Unmodified static Regular, Bold, Italic, and Bold Italic fonts. Pinned source: https://github.com/adobe-fonts/source-serif/tree/2823e993c53fca27c5c8749f529b56a5a7c77b6b",
+  "website": "https://github.com/adobe-fonts/source-serif/tree/2823e993c53fca27c5c8749f529b56a5a7c77b6b",
+  "developers": [
+    {
+      "name": "© 2014 - 2023 Adobe (http://www.adobe.com/), with Reserved Font Name ‘Source’."
+    }
+  ],
+  "licenses": [
+    "OFL-1.1-source-serif-4"
+  ],
+  "tag": "font"
+}

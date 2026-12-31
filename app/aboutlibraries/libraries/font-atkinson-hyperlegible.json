@@ -1,0 +1,16 @@
+{
+  "uniqueId": "app.papertrail.fonts:atkinson-hyperlegible",
+  "artifactVersion": "Google Fonts commit 5e5a3e0; upstream 1cb3116",
+  "name": "Atkinson Hyperlegible",
+  "description": "Bundled offline reader font. Unmodified static Regular, Bold, Italic, and Bold Italic fonts. Pinned source: https://github.com/google/fonts/tree/5e5a3e04a1af8effa6e5708e4e963a49faff93ab/ofl/atkinsonhyperlegible",
+  "website": "https://github.com/google/fonts/tree/5e5a3e04a1af8effa6e5708e4e963a49faff93ab/ofl/atkinsonhyperlegible",
+  "developers": [
+    {
+      "name": "Copyright 2020 Braille Institute of America, Inc."
+    }
+  ],
+  "licenses": [
+    "OFL-1.1-atkinson-hyperlegible"
+  ],
+  "tag": "font"
+}

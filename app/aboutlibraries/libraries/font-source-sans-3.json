@@ -1,0 +1,16 @@
+{
+  "uniqueId": "app.papertrail.fonts:source-sans-3",
+  "artifactVersion": "3.052 (ed18089)",
+  "name": "Source Sans 3",
+  "description": "Bundled offline reader font. Unmodified static Regular, Bold, Italic, and Bold Italic fonts. Pinned source: https://github.com/adobe-fonts/source-sans/tree/ed1808970eb3c7301c9a523bee26473ba0bb62fa",
+  "website": "https://github.com/adobe-fonts/source-sans/tree/ed1808970eb3c7301c9a523bee26473ba0bb62fa",
+  "developers": [
+    {
+      "name": "© 2023 Adobe (http://www.adobe.com/), with Reserved Font Name ‘Source’"
+    }
+  ],
+  "licenses": [
+    "OFL-1.1-source-sans-3"
+  ],
+  "tag": "font"
+}

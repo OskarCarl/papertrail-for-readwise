@@ -43,4 +43,8 @@ class FakeSettingsRepository(initialSettings: AppSettings? = AppSettings()) : Se
       prefetch = currentSettings.prefetch.copy(feed = prefetch),
     )
   }
+
+  override suspend fun setReaderSettings(settings: ReaderSettings) {
+    mutableSettings.value = currentSettings.copy(reader = settings)
+  }
 }

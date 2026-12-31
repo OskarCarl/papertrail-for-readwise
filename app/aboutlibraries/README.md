@@ -2,7 +2,7 @@
 
 AboutLibraries reads optional additions and overrides from `libraries/` and `licenses/` in this directory. Use these files for distributed assets that Gradle cannot discover and for missing or incorrect dependency metadata.
 
-No custom fonts are currently bundled. When the ADR-0042 fonts are added, add a library entry for each distributed font with its pinned version, copyright holder, source URL, and license reference, plus the complete license text under `licenses/`. Keep these entries in sync with the font binaries and review generated notices for every release.
+The ADR-0042 fonts each have a manual library entry with their pinned version, copyright holder, source URL, and license reference. Their complete license texts and binary copyright notices are under `licenses/`. After changing font binaries or pinned sources, regenerate these entries with `python3 scripts/fonts/generate_notices.py <pinned-font-source-directory>` (a development-only fontTools utility), review the diff, and inspect the generated notices for every release.
 
 Regenerate and inspect the variant notices with `./gradlew :app:prepareLibraryDefinitionsDebug :app:prepareLibraryDefinitionsRelease`. Platform/BOM entries are excluded because they are not distributed libraries. Automation can still include compile-only dependencies or miss native assets and incorrect POM metadata, so review the generated JSON for every release.
 

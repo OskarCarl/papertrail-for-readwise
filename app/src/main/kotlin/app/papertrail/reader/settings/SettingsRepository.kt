@@ -14,4 +14,6 @@ interface SettingsRepository {
   suspend fun setLocationPrefetchEnabled(location: BinaryPrefetchLocation, enabled: Boolean)
 
   suspend fun setFeedPrefetch(prefetch: FeedPrefetch)
+
+  suspend fun setReaderSettings(settings: ReaderSettings)
 }

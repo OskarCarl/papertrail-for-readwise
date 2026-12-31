@@ -1,0 +1,16 @@
+{
+  "uniqueId": "app.papertrail.fonts:inter",
+  "artifactVersion": "4.1 (e3a3d4c)",
+  "name": "Inter",
+  "description": "Bundled offline reader font. Unmodified static Regular, Bold, Italic, and Bold Italic fonts from Inter-4.1.zip. Pinned source: https://github.com/rsms/inter/tree/e3a3d4c57d5ecc01453a575621882a384c1995a3",
+  "website": "https://github.com/rsms/inter/tree/e3a3d4c57d5ecc01453a575621882a384c1995a3",
+  "developers": [
+    {
+      "name": "Copyright 2016 The Inter Project Authors"
+    }
+  ],
+  "licenses": [
+    "OFL-1.1-inter"
+  ],
+  "tag": "font"
+}
