@@ -1,6 +1,6 @@
 # ADR-0048: Reader View Pagination Refinements
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-31
 - **Amends:** ADR-0012 (Reader View page-turn overlap default only), ADR-0024 (pagination engine rules only)
 - **Related:** ADR-0041, ADR-0047

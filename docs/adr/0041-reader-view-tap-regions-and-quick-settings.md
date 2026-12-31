@@ -4,7 +4,7 @@
 - **Date:** 2026-12-30
 - **Amends:** ADR-0009 (Reader View center-tap and system UI only), ADR-0012 (Reader View page-turn regions and controls only), ADR-0024 (Reader View page-turn interactions only)
 - **Related:** ADR-0031, ADR-0040
-- **Amended by:** ADR-0047 (proposed; Reader UI dismissal on page turn only)
+- **Amended by:** ADR-0047 (Reader UI dismissal on page turn only)
 
 ## Context
 

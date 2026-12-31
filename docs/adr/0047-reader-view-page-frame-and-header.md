@@ -1,6 +1,6 @@
 # ADR-0047: Reader View Page Frame and Header
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-31
 - **Amends:** ADR-0009 (Reader View contents and system-UI placement only), ADR-0024 (link styling and article header only), ADR-0041 (Reader UI dismissal only)
 - **Related:** ADR-0012, ADR-0031, ADR-0048
