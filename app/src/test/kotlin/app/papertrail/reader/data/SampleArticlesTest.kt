@@ -29,4 +29,18 @@ class SampleArticlesTest {
       assertTrue(article.readingTimeMinutes > 0)
     }
   }
+
+  @Test
+  fun scrambledFixturesLoadAndOnlyReferenceExampleInvalid() {
+    val scrambledIds =
+      SampleArticles.all.filter { it.id.matches(Regex("sample-\\w+-3")) }.map { it.id }
+    assertEquals(3, scrambledIds.size)
+    val hostPattern = Regex("(?:https?:)?//([^/\"' ,>]+)")
+    scrambledIds.forEach { id ->
+      val html = checkNotNull(SampleArticles.htmlById[id]) { "No HTML for $id" }
+      assertTrue(html.isNotBlank())
+      val hosts = hostPattern.findAll(html).map { it.groupValues[1] }.toSet()
+      assertEquals("Unexpected hosts in $id: $hosts", setOf("example.invalid"), hosts)
+    }
+  }
 }

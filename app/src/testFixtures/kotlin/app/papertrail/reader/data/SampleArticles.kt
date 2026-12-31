@@ -162,11 +162,81 @@ object SampleArticles {
     ),
   )
 
-  val all: List<Article> = fixtures.map { it.article }
+  /**
+   * Scrambled copies of real article HTML (see `scripts/anonymize_html_fixture.py`): real markup,
+   * gibberish text, all URLs pointing at `example.invalid`. Used to exercise the parser and the
+   * reader on realistic structure (figures, `srcset`, embeds, captions, nested inline tags).
+   */
+  private val scrambledFixtures = listOf(
+    scrambledFixture(
+      id = "sample-later-3",
+      title = "Scrambled interview: bold speaker labels, links, and an embedded card",
+      author = "Sample Interviewer",
+      location = ArticleLocation.LATER,
+      resource = "interview-bold-speakers.html",
+      wordCount = 1840,
+      savedAt = "2026-12-17T12:00:00Z",
+    ),
+    scrambledFixture(
+      id = "sample-archive-3",
+      title = "Scrambled long-form article: figures, srcset images, lists, and headings",
+      author = "Sample Columnist",
+      location = ArticleLocation.ARCHIVE,
+      resource = "longform-figures-lists.html",
+      wordCount = 2320,
+      savedAt = "2026-10-01T12:00:00Z",
+    ),
+    scrambledFixture(
+      id = "sample-feed-3",
+      title = "Scrambled essay: blockquotes, captions, and many inline links",
+      author = "Sample Essayist",
+      location = ArticleLocation.FEED,
+      resource = "essay-blockquotes-captions.html",
+      wordCount = 1960,
+      savedAt = "2026-12-25T07:00:00Z",
+    ),
+  )
 
-  val htmlById: Map<String, String> = fixtures.mapNotNull { fixture ->
+  val all: List<Article> = (fixtures + scrambledFixtures).map { it.article }
+
+  val htmlById: Map<String, String> = (fixtures + scrambledFixtures).mapNotNull { fixture ->
     fixture.htmlContent?.let { html -> fixture.article.id to html }
   }.toMap()
+
+  private fun scrambledFixture(
+    id: String,
+    title: String,
+    author: String,
+    location: ArticleLocation,
+    resource: String,
+    wordCount: Int,
+    savedAt: String,
+  ) = SampleArticleFixture(
+    article = Article(
+      id = id,
+      title = title,
+      author = author,
+      readingTimeMinutes = wordCount / WORDS_PER_MINUTE,
+      location = location,
+      url = "https://example.invalid/read/$id",
+      sourceUrl = "https://example.invalid/source/$id",
+      siteName = "Example Site",
+      wordCount = wordCount,
+      savedAt = savedAt,
+    ),
+    htmlContent = loadHtml(resource),
+  )
+
+  /** Reads an HTML fixture from `src/testFixtures/resources/articles` (classpath resource). */
+  fun loadHtml(resource: String): String {
+    val path = "articles/$resource"
+    val stream = checkNotNull(SampleArticles::class.java.classLoader?.getResourceAsStream(path)) {
+      "Missing fixture resource: $path"
+    }
+    return stream.use { it.readBytes().toString(Charsets.UTF_8) }
+  }
+
+  private const val WORDS_PER_MINUTE = 230
 
   private fun sampleHtml(heading: String, body: String) =
     "<html><body><h1>$heading</h1><p>$body</p>" +

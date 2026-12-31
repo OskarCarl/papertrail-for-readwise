@@ -22,3 +22,6 @@ __pycache__/
 .idea/
 *.iml
 .vscode/
+
+# Raw (real, possibly paywalled) article HTML used only as input for scripts/anonymize_html_fixture.py — never commit
+/article[0-9]*.html

@@ -3,6 +3,7 @@ package app.papertrail.reader.ui.reader
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import app.papertrail.reader.data.SampleArticles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -180,5 +181,23 @@ class ReaderHtmlParserTest {
     assertTrue(
       parser.parse("<html><body><script>bad()</script><img src=\"x\"></body></html>").isEmpty(),
     )
+  }
+
+  @Test
+  fun parsesScrambledRealWorldFixtures() {
+    val expectedKinds = mapOf(
+      "interview-bold-speakers.html" to setOf(ReaderBlockKind.PARAGRAPH, ReaderBlockKind.HEADING_2),
+      "longform-figures-lists.html" to
+        setOf(ReaderBlockKind.PARAGRAPH, ReaderBlockKind.HEADING_2, ReaderBlockKind.LIST_ITEM),
+      "essay-blockquotes-captions.html" to
+        setOf(ReaderBlockKind.PARAGRAPH, ReaderBlockKind.HEADING_4, ReaderBlockKind.BLOCK_QUOTE),
+    )
+    expectedKinds.forEach { (resource, kinds) ->
+      val blocks = parser.parse(SampleArticles.loadHtml(resource))
+      assertTrue("$resource produced too few blocks", blocks.size > 10)
+      assertTrue("$resource missing kinds", blocks.map { it.kind }.toSet().containsAll(kinds))
+      assertTrue(blocks.all { it.text.text.isNotBlank() })
+      assertFalse(blocks.any { "example.invalid" in it.text.text })
+    }
   }
 }
