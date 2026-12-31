@@ -3,6 +3,7 @@
 - **Status:** accepted
 - **Date:** 2026-12-30
 - **Amends:** ADR-0012 (disabled segmented-content and stroke grayscale exception only) and ADR-0031 (segmented-button geometry, selection indicators, and disabled styling only)
+- **Amended by:** ADR-0046 (generalizes disabled grayscale beyond segmented buttons)
 - **Related:** ADR-0036, ADR-0037
 
 ## Context

@@ -3,6 +3,7 @@
 - **Status:** accepted
 - **Date:** 2026-12-30
 - **Amends:** ADR-0012 (one disabled-switch grayscale exception) and ADR-0031 (expansion-panel geometry and disabled-switch styling)
+- **Amended by:** ADR-0046 (general disabled-item styling only)
 - **Related:** ADR-0009, ADR-0036
 
 ## Context

@@ -7,6 +7,7 @@
 - **Amended by:** ADR-0038 (disabled segmented-content and stroke grayscale exception only)
 - **Amended by:** ADR-0041 (Reader View page-turn regions and controls only)
 - **Amended by:** ADR-0042 (Reader View body-typeface family choices only)
+- **Amended by:** ADR-0046 (general disabled-item grayscale only)
 
 ## Context
 

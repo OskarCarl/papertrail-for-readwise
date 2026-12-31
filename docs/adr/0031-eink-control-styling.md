@@ -6,6 +6,7 @@
 - **Amended by:** ADR-0034 (binary quick-setting controls and Main View menu grouping only)
 - **Amended by:** ADR-0037 (expansion-panel geometry and disabled-switch styling only)
 - **Amended by:** ADR-0038 (segmented-button geometry, selection indicators, and disabled styling only)
+- **Amended by:** ADR-0046 (general disabled-item styling only)
 
 ## Context
 

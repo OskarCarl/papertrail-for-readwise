@@ -88,6 +88,7 @@ ADRs are ordered so that later ADRs reference earlier ones. ADR-0001 is a pure o
 | [0040](0040-reader-view-typography-settings.md) | Reader View Typography and Layout Settings | accepted |
 | [0041](0041-reader-view-tap-regions-and-quick-settings.md) | Reader View Tap Regions and Quick Settings | accepted |
 | [0042](0042-reader-view-typeface-families.md) | Reader View Typeface Families | accepted |
+| [0045](0045-reader-view-form-text-preservation.md) | Reader View Form Text Preservation | accepted |
 
 ### WebView
 
@@ -115,3 +116,4 @@ ADRs are ordered so that later ADRs reference earlier ones. ADR-0001 is a pure o
 | [0039](0039-debug-only-local-sample-authentication.md) | Debug-Only Local Sample Authentication | proposed |
 | [0043](0043-about-page-and-license-notices.md) | About Page and Third-Party License Notices | accepted |
 | [0044](0044-app-versioning.md) | App Versioning | accepted |
+| [0046](0046-general-disabled-state-grayscale.md) | General Disabled-State Grayscale | accepted |

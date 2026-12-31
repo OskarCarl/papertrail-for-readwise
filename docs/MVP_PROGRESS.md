@@ -30,15 +30,15 @@ Evidence: `50bc5bd` (Main View), `444fe2d` (cache and paging), `9f516fe` (unread
 
 ### 3. Read articles
 
-- [ ] **Open an article and display its full content in a clean, e-ink-optimized Reader View** (ADR-0001, ADR-0009, ADR-0012, ADR-0024).
-  - [ ] Add Reader View navigation and connect Main View article clicks.
-  - [ ] Implement the Ksoup allowlist sanitizer and native Compose block renderer; do not use a WebView for curated articles.
-  - [ ] Implement page-based navigation, line/image-aware page breaks, configurable overlap, large page-turn zones, and physical button support.
-  - [ ] Preserve reading position with block/offset anchors; show page count and continuation indicators.
+- [~] **Open an article and display its full content in a clean, e-ink-optimized Reader View** (ADR-0001, ADR-0009, ADR-0012, ADR-0024, ADR-0045).
+  - [x] Add basic Reader View navigation and connect Main View article clicks.
+  - [~] Implement the Ksoup allowlist sanitizer and native Compose block renderer; do not use a WebView for curated articles. The text-only parser/renderer supports headings, paragraphs, inline styles, quotes, code, lists, structural container separation, and readable legacy form text; images, links, and full block coverage remain.
+  - [~] Implement page-based navigation, line/image-aware page breaks, configurable overlap, large page-turn zones, and physical button support. Line/heading-aware text pagination, ADR-0041 paging regions and layouts, ADR-0046 disabled-button grayscale, a conditional page-count pill, and physical keys exist; image-aware breaks, configurable overlap, continuation indicators, and mid-paragraph last-line justification remain.
+  - [ ] Preserve reading position with block/offset anchors, including repagination around an existing anchor.
   - [ ] Add baseline secure image loading, aspect-ratio-aware placeholders, and tap-to-retry (ADR-0021, ADR-0023, ADR-0024).
-  - [ ] Hide system UI while reading and support the specified temporary reveal and predictable Back behavior (ADR-0009).
+  - [~] Hide system UI while reading and support the specified persistent reveal and predictable Back behavior (ADR-0009, ADR-0041). Immersive mode, a center toggle with no timeout, and Back actions on loading/error and revealed Reader UI exist; hardware Back behavior remains.
 
-`PapertrailApp.kt` currently has no Reader route and passes an empty `onArticleClick` callback. No reader renderer or pagination engine exists yet.
+Evidence: `1d608aa` (Reader settings and font assets) and `04a850b` (native Reader View), with focused unit tests for parser structure, heading pagination, measured/rendered text consistency, retry cancellation, center toggling, page-turn settings, and loading/error Back actions. Device verification of these review fixes is still required. The debug build reads deterministic sample HTML; the release HTML provider still returns `null`. Images, links, reading-progress sync, and production Reader API synchronization are not implemented.
 
 ### 4. Offline reading
 
@@ -70,7 +70,7 @@ Evidence: `50bc5bd`, `444fe2d`, and `7ce08d0`. At present, release refresh recon
   - [ ] Capture Reader View anchor positions locally and synchronize progress bidirectionally.
 
   Evidence: `9f516fe` implements list display/filtering only.
-- [ ] **Adjustable typography**: serif body text, font size, line spacing, margins, alignment, and independent Reader/WebView page-turn overlap settings (ADR-0001, ADR-0012, ADR-0015). The current Settings page contains Feed and prefetch controls only.
+- [~] **Adjustable typography**: serif body text, font size, line spacing, margins, alignment, and independent Reader/WebView page-turn overlap settings (ADR-0001, ADR-0012, ADR-0015). The working tree adds the shared settings model/defaults, field-by-field persistence validation, seven offline OFL font families, and shared native text styling. The Settings and quick-settings UIs, deterministic sample preview, and page-turn overlap controls are not implemented; the current Settings page still contains Feed and prefetch controls only.
 - [ ] **Save and open links** from the Reader View (ADR-0001, ADR-0014).
   - [ ] Add the Open/Save dialog and Readwise save API integration.
   - [ ] Add the internal WebView with its e-ink, ad-blocking, offline, and navigation behavior (ADR-0015, ADR-0016, ADR-0019).
