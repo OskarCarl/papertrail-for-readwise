@@ -25,7 +25,6 @@ object SampleArticles {
         savedAt = "2026-12-20T08:00:00Z",
       ),
       htmlContent = sampleHtml(
-        "A field guide to slower mornings",
         "There is a particular quality of attention that only arrives when the morning " +
           "is allowed to be slow. This guide explores how intentional reading habits can " +
           "transform the start of your day.",
@@ -45,7 +44,6 @@ object SampleArticles {
         savedAt = "2026-12-21T09:30:00Z",
       ),
       htmlContent = sampleHtml(
-        "How e-ink displays refresh",
         "E-ink displays use electrophoretic particles suspended in a fluid. " +
           "Understanding the refresh cycle is key to designing comfortable reading experiences.",
       ),
@@ -64,7 +62,6 @@ object SampleArticles {
         savedAt = "2026-12-18T14:00:00Z",
       ),
       htmlContent = sampleHtml(
-        "Designing for one-handed reading",
         "One-handed usage is the default for many readers on trains, in bed, and on the couch. " +
           "This article covers reachability, target sizes, and gesture design.",
       ),
@@ -98,7 +95,6 @@ object SampleArticles {
         savedAt = "2026-11-02T16:00:00Z",
       ),
       htmlContent = sampleHtml(
-        "Notes on building durable tools",
         "Durable tools share a handful of traits: simple interfaces, honest failure modes, " +
           "and a respect for the people who maintain them years later.",
       ),
@@ -117,7 +113,6 @@ object SampleArticles {
         savedAt = "2026-10-12T11:00:00Z",
       ),
       htmlContent = sampleHtml(
-        "A short history of the bookmark",
         "From parchment markers to browser sync, the bookmark has always been a promise " +
           "to our future selves.",
       ),
@@ -136,7 +131,6 @@ object SampleArticles {
         savedAt = "2026-12-27T07:00:00Z",
       ),
       htmlContent = sampleHtml(
-        "What makes a useful reading list",
         "A reading list is not a warehouse. It is a conversation with your future attention span.",
       ),
     ),
@@ -155,7 +149,6 @@ object SampleArticles {
         savedAt = "2026-12-26T07:00:00Z",
       ),
       htmlContent = sampleHtml(
-        "Small screens, long-form ideas",
         "Constraint breeds clarity. Writing and reading long-form on small screens " +
           "forces both author and reader to prioritize what matters.",
       ),
@@ -238,10 +231,9 @@ object SampleArticles {
 
   private const val WORDS_PER_MINUTE = 230
 
-  private fun sampleHtml(heading: String, body: String) =
-    "<html><body><h1>$heading</h1><p>$body</p>" +
-      "<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. " +
-      "Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</p>" +
-      "<h2>Key takeaways</h2><ul><li>First principle</li><li>Second principle</li></ul>" +
-      "</body></html>"
+  /** Mirrors Readwise: body fragment only, no `<html>`/`<body>` wrapper and no title heading. */
+  private fun sampleHtml(body: String) = "<p>$body</p>" +
+    "<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. " +
+    "Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</p>" +
+    "<h2>Key takeaways</h2><ul><li>First principle</li><li>Second principle</li></ul>"
 }

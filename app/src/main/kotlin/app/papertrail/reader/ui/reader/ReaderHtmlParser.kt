@@ -1,11 +1,15 @@
 package app.papertrail.reader.ui.reader
 
+import android.net.Uri
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import com.fleeksoft.ksoup.Ksoup
 import com.fleeksoft.ksoup.nodes.Element
@@ -174,8 +178,11 @@ class ReaderHtmlParser {
       }
     }
     val isBlock = element.normalName() in BLOCK_TAGS
+    val linkUrl = if (element.normalName() == "a") element.safeLinkUrl() else null
     if (isBlock) appendSpace()
-    if (spanStyle == null) {
+    if (linkUrl != null) {
+      withLink(LinkAnnotation.Url(linkUrl), LINK_STYLE) { appendChildren() }
+    } else if (spanStyle == null) {
       appendChildren()
     } else {
       withStyle(spanStyle) { appendChildren() }
@@ -213,6 +220,10 @@ class ReaderHtmlParser {
       builder.withStyle(spanStyle) { block() }
     }
 
+    fun withLink(link: LinkAnnotation.Url, spanStyle: SpanStyle, block: () -> Unit) {
+      builder.withLink(link) { builder.withStyle(spanStyle) { block() } }
+    }
+
     fun build(): AnnotatedString = builder.toAnnotatedString()
   }
 
@@ -244,6 +255,16 @@ class ReaderHtmlParser {
     return subSequence(start, end + 1)
   }
 
+  /** Only https links with a valid host are rendered as links (ADR-0024); anything else stays plain text. */
+  private fun Element.safeLinkUrl(): String? {
+    val href = attr("href").trim()
+    if (href.isEmpty()) return null
+    val uri = runCatching { Uri.parse(href) }.getOrNull() ?: return null
+    return href.takeIf {
+      uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrEmpty()
+    }
+  }
+
   private fun String.headingKind(): ReaderBlockKind = when (this) {
     "h1" -> ReaderBlockKind.HEADING_1
     "h2" -> ReaderBlockKind.HEADING_2
@@ -255,6 +276,9 @@ class ReaderHtmlParser {
 
   private companion object {
     const val MAX_DEPTH = 100
+
+    // Intentionally hardcoded black for e-ink high contrast (ADR-0012); will be themeable later.
+    val LINK_STYLE = SpanStyle(color = Color.Black, textDecoration = TextDecoration.Underline)
     val WHITESPACE_REGEX = Regex("\\s+")
     val REMOVED_TAGS = setOf(
       "script", "style", "noscript", "iframe", "object", "embed", "svg", "canvas",

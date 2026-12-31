@@ -1,6 +1,7 @@
 package app.papertrail.reader.ui.reader
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ContextWrapper
 import android.view.KeyEvent
@@ -13,14 +14,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -29,11 +36,13 @@ import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -48,7 +57,9 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -66,6 +77,22 @@ import app.papertrail.reader.ui.eink.EinkBlack
 import app.papertrail.reader.ui.eink.EinkButton
 import app.papertrail.reader.ui.eink.EinkFullRoundShape
 import app.papertrail.reader.ui.eink.EinkWhite
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+private val PAGING_BUTTON_SIZE = 56.dp
+private val PAGING_BUTTON_GAP = 8.dp
+private val PAGING_BUTTONS_PADDING = 16.dp
+
+/** Free space kept between the page-turn buttons and flowing text. */
+private val PAGING_BUTTONS_CLEARANCE = 8.dp
+
+/** Extra breathing room beside the system bars in the text-free bands at the top and bottom. */
+private val READER_EDGE_MARGIN_EXTRA = 8.dp
+
+/** Lines of the previous page repeated at the top of the next one (ADR-0012, ADR-0024).
+ * Intentionally 0 (off) per ADR-0048; will be user-configurable later per ADR-0012. */
+private const val READER_PAGE_OVERLAP_LINES = 0
 
 @Composable
 fun ReaderScreen(viewModel: ReaderViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
@@ -113,6 +140,7 @@ fun ReaderScreen(viewModel: ReaderViewModel, onBack: () -> Unit, modifier: Modif
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ReaderArticle(
   article: Article,
@@ -128,10 +156,12 @@ internal fun ReaderArticle(
   var readerUiVisible by rememberSaveable(article.id) { mutableStateOf(true) }
 
   fun previousPage() {
+    readerUiVisible = false
     if (pageIndex > 0) pageIndex--
   }
 
   fun nextPage() {
+    readerUiVisible = false
     if (pageIndex < pageCount - 1) pageIndex++
   }
 
@@ -143,6 +173,12 @@ internal fun ReaderArticle(
     focusRequester.requestFocus()
   }
   ReaderSystemBars(visible = readerUiVisible)
+
+  // Ignoring visibility keeps the margin stable when the system bars are hidden.
+  val topMargin = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues()
+    .calculateTopPadding() + READER_EDGE_MARGIN_EXTRA
+  val bottomMargin = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues()
+    .calculateBottomPadding() + READER_EDGE_MARGIN_EXTRA
 
   Box(
     modifier = modifier
@@ -167,18 +203,75 @@ internal fun ReaderArticle(
       .focusRequester(focusRequester)
       .focusable(),
   ) {
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    // Below the text so links get taps first; text outside links lets taps fall through.
+    ReaderTapRegions(
+      settings = settings,
+      contentDescription = stringResource(
+        if (readerUiVisible) R.string.reader_hide_controls else R.string.reader_show_controls,
+      ),
+      onToggleReaderUi = ::toggleReaderUi,
+      onPrevious = ::previousPage,
+      onNext = ::nextPage,
+    )
+
+    BoxWithConstraints(
+      modifier = Modifier.fillMaxSize().padding(top = topMargin, bottom = bottomMargin),
+    ) {
       val density = LocalDensity.current
       val viewportHeight = with(density) { maxHeight.roundToPx() }
       val horizontalMargins = with(density) { settings.horizontalMarginsDp.dp.roundToPx() }
+      val readingTime = if (article.readingTimeMinutes > 0) {
+        "·\u00A0" + stringResource(R.string.reading_time, article.readingTimeMinutes)
+      } else {
+        null
+      }
+      val displayBlocks = remember(blocks, readingTime) {
+        blocks.map { block ->
+          if (block.kind == ReaderBlockKind.AUTHOR) block.copy(trailing = readingTime) else block
+        }
+      }
       val measuredBlocks = rememberMeasuredReaderBlocks(
-        blocks = blocks,
+        blocks = displayBlocks,
         settings = settings,
         fontFamily = fontFamily,
         availableTextWidthPx = constraints.maxWidth - horizontalMargins * 2,
       )
-      val pages = remember(measuredBlocks, viewportHeight) {
-        measuredBlocks?.let { paginateReaderBlocks(it, viewportHeight) }.orEmpty()
+      val buttonsZone = if (settings.showPagingButtons) {
+        with(density) {
+          // Text must clear the buttons' column (edge padding + button) and their stacked height.
+          val inset = (
+            (PAGING_BUTTONS_PADDING + PAGING_BUTTON_SIZE + PAGING_BUTTONS_CLEARANCE).roundToPx() -
+              horizontalMargins
+            ).coerceAtMost((constraints.maxWidth - horizontalMargins * 2) / 2)
+          // The page area is READER_EDGE_MARGIN_EXTRA from the screen edge the buttons sit near.
+          val height = (
+            PAGING_BUTTONS_PADDING - READER_EDGE_MARGIN_EXTRA + PAGING_BUTTON_SIZE * 2 +
+              PAGING_BUTTON_GAP + PAGING_BUTTONS_CLEARANCE
+            ).roundToPx()
+          when {
+            inset <= 0 -> null
+
+            settings.pageTurnLayout == ReaderPageTurnLayout.STANDARD ->
+              ReaderTextZone(viewportHeight - height, viewportHeight, inset)
+
+            else -> ReaderTextZone(0, height, inset)
+          }
+        }
+      } else {
+        null
+      }
+      val pages by produceState(
+        initialValue = emptyList<List<ReaderPageBlock>>(),
+        measuredBlocks,
+        viewportHeight,
+        buttonsZone,
+      ) {
+        // Re-wrapping text around the buttons measures text, so keep this off the main thread.
+        value = measuredBlocks?.let {
+          withContext(Dispatchers.Default) {
+            paginateReaderBlocks(it, viewportHeight, READER_PAGE_OVERLAP_LINES, buttonsZone)
+          }
+        }.orEmpty()
       }
       LaunchedEffect(pages) {
         // Pages are empty while (re)measuring; keep the current page index until real pages exist.
@@ -191,24 +284,16 @@ internal fun ReaderArticle(
           Text(text = stringResource(R.string.loading_article))
         }
       } else {
-        ReaderPageText(
-          blocks = pages[pageIndex.coerceIn(pages.indices)],
-          settings = settings,
-          fontFamily = fontFamily,
-          modifier = Modifier.fillMaxSize(),
-        )
+        CompositionLocalProvider(LocalUriHandler provides rememberSafeUriHandler()) {
+          ReaderPageText(
+            blocks = pages[pageIndex.coerceIn(pages.indices)],
+            settings = settings,
+            fontFamily = fontFamily,
+            modifier = Modifier.fillMaxSize(),
+          )
+        }
       }
     }
-
-    ReaderTapRegions(
-      settings = settings,
-      contentDescription = stringResource(
-        if (readerUiVisible) R.string.reader_hide_controls else R.string.reader_show_controls,
-      ),
-      onToggleReaderUi = ::toggleReaderUi,
-      onPrevious = ::previousPage,
-      onNext = ::nextPage,
-    )
 
     if (readerUiVisible) {
       ReaderTopBar(
@@ -257,6 +342,25 @@ internal fun ReaderArticle(
           },
         ),
       )
+    }
+  }
+}
+
+/** Opens links externally, ignoring those no installed app can handle instead of crashing. */
+@Composable
+private fun rememberSafeUriHandler(): UriHandler {
+  val delegate = LocalUriHandler.current
+  return remember(delegate) {
+    object : UriHandler {
+      override fun openUri(uri: String) {
+        try {
+          delegate.openUri(uri)
+        } catch (_: ActivityNotFoundException) {
+          // No activity can handle this link.
+        } catch (_: IllegalArgumentException) {
+          // Malformed URI.
+        }
+      }
     }
   }
 }
@@ -346,6 +450,8 @@ private fun ReaderPageTapRegion(
   )
 }
 
+// Ignoring visibility places the controls where the bars will appear, so nothing shifts.
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReaderTopBar(
   onBack: () -> Unit,
@@ -355,19 +461,19 @@ private fun ReaderTopBar(
   Column(
     modifier = modifier
       .fillMaxWidth()
-      .statusBarsPadding(),
+      .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility),
   ) {
     if (actions == null) {
       ReaderBackButton(
         onBack = onBack,
-        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
       )
     } else {
       Layout(
         content = {
           ReaderBackButton(
             onBack = onBack,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
           )
           actions()
         },
@@ -402,6 +508,8 @@ private fun ReaderBackButton(onBack: () -> Unit, modifier: Modifier = Modifier) 
   )
 }
 
+// Ignoring visibility keeps the buttons in place while the system bars toggle.
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReaderPagingButtons(
   pageIndex: Int,
@@ -418,18 +526,18 @@ private fun ReaderPagingButtons(
         if (!applyLayoutInsets) {
           Modifier
         } else if (pageTurnLayout == ReaderPageTurnLayout.STANDARD) {
-          Modifier.navigationBarsPadding()
+          Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
         } else {
-          Modifier.statusBarsPadding()
+          Modifier.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
         },
       )
-      .padding(16.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
+      .padding(PAGING_BUTTONS_PADDING),
+    verticalArrangement = Arrangement.spacedBy(PAGING_BUTTON_GAP),
   ) {
     EinkButton(
       onClick = onPrevious,
       enabled = pageIndex > 0,
-      modifier = Modifier.size(56.dp),
+      modifier = Modifier.size(PAGING_BUTTON_SIZE),
       icon = Icons.Outlined.KeyboardArrowUp,
       iconContentDescription = stringResource(R.string.reader_previous_page),
       contentPadding = PaddingValues(16.dp),
@@ -438,7 +546,7 @@ private fun ReaderPagingButtons(
     EinkButton(
       onClick = onNext,
       enabled = pageIndex < pageCount - 1,
-      modifier = Modifier.size(56.dp),
+      modifier = Modifier.size(PAGING_BUTTON_SIZE),
       icon = Icons.Outlined.KeyboardArrowDown,
       iconContentDescription = stringResource(R.string.reader_next_page),
       contentPadding = PaddingValues(16.dp),
@@ -447,6 +555,7 @@ private fun ReaderPagingButtons(
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReaderPageCountPill(pageIndex: Int, pageCount: Int, modifier: Modifier = Modifier) {
   Text(
@@ -454,7 +563,7 @@ private fun ReaderPageCountPill(pageIndex: Int, pageCount: Int, modifier: Modifi
     style = MaterialTheme.typography.bodySmall,
     textAlign = TextAlign.Center,
     modifier = modifier
-      .navigationBarsPadding()
+      .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
       .padding(horizontal = 16.dp, vertical = 20.dp)
       .background(EinkWhite, EinkFullRoundShape)
       .border(1.dp, EinkBlack, EinkFullRoundShape)
@@ -483,6 +592,8 @@ private fun ReaderError(
   )
 }
 
+// The back button must sit exactly where ReaderTopBar puts it, so it doesn't jump on load.
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ReaderStatus(
   message: String,
@@ -494,14 +605,19 @@ internal fun ReaderStatus(
     modifier = modifier
       .fillMaxSize()
       .background(EinkWhite)
-      .padding(32.dp),
+      .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+      .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
+      .padding(horizontal = 16.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
     ReaderBackButton(
       onBack = onBack,
-      modifier = Modifier.align(Alignment.Start),
+      modifier = Modifier.align(Alignment.Start).padding(vertical = 4.dp),
     )
-    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+    Box(
+      modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
+      contentAlignment = Alignment.Center,
+    ) {
       Text(
         text = message,
         style = MaterialTheme.typography.bodyLarge,
@@ -512,7 +628,7 @@ internal fun ReaderStatus(
       EinkButton(
         text = stringResource(R.string.retry),
         onClick = onRetry,
-        modifier = Modifier.padding(bottom = 24.dp),
+        modifier = Modifier.padding(bottom = 56.dp),
       )
     }
   }

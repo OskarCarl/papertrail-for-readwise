@@ -89,6 +89,8 @@ ADRs are ordered so that later ADRs reference earlier ones. ADR-0001 is a pure o
 | [0041](0041-reader-view-tap-regions-and-quick-settings.md) | Reader View Tap Regions and Quick Settings | accepted |
 | [0042](0042-reader-view-typeface-families.md) | Reader View Typeface Families | accepted |
 | [0045](0045-reader-view-form-text-preservation.md) | Reader View Form Text Preservation | accepted |
+| [0047](0047-reader-view-page-frame-and-header.md) | Reader View Page Frame and Header | proposed |
+| [0048](0048-reader-view-pagination-refinements.md) | Reader View Pagination Refinements | proposed |
 
 ### WebView
 

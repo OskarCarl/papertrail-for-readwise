@@ -456,6 +456,8 @@ Using the API is the *approved* method. Scraping is banned; API usage is explici
 
 6. **Location `new` = Inbox** — The API uses `new` but the UI calls it "Inbox".
 
+7. **`html_content` is a body fragment** — Observed: no `<html>`/`<body>` wrapper and no title heading; the app builds its own header from metadata (ADR-0047). Parsers must accept bare fragments. Not yet verified against live responses.
+
 ---
 
 ## Example: Fetch 5 newest articles per location

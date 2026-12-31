@@ -1,5 +1,6 @@
 package app.papertrail.reader.ui.reader
 
+import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
@@ -86,7 +87,7 @@ class ReaderViewModel(
           _uiState.value = ReaderUiState.Error(article, ReaderLoadError.CONTENT_EMPTY)
           return@launch
         }
-        _uiState.value = ReaderUiState.Ready(article, blocks)
+        _uiState.value = ReaderUiState.Ready(article, article.headerBlocks() + blocks)
       } catch (e: CancellationException) {
         throw e
       } catch (_: Exception) {
@@ -98,6 +99,13 @@ class ReaderViewModel(
       }
     }
   }
+
+  private fun Article.headerBlocks(): List<ReaderBlock> = listOfNotNull(
+    title.trim().takeIf { it.isNotEmpty() }
+      ?.let { ReaderBlock(ReaderBlockKind.TITLE, AnnotatedString(it)) },
+    ReaderBlock(ReaderBlockKind.AUTHOR, AnnotatedString(author.trim()))
+      .takeIf { author.isNotBlank() || readingTimeMinutes > 0 },
+  )
 
   companion object {
     fun factory(

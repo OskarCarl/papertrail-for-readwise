@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -15,15 +17,37 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import app.papertrail.reader.settings.ReaderSettings
+import java.util.concurrent.locks.ReentrantLock
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+private val TRAILING_GAP = 12.dp
+
+/**
+ * Serializes access to [TextMeasurer], which is not thread-safe. Reader View measures text from
+ * background coroutines on [Dispatchers.Default]; without this lock, overlapping coroutines could
+ * corrupt the measurer's internal cache. All measurement flows through [withMeasure].
+ */
+class ReaderTextMeasurementSession(private val textMeasurer: TextMeasurer) {
+  private val lock = ReentrantLock()
+
+  fun <T> withMeasure(block: () -> T): T {
+    lock.lock()
+    try {
+      return block()
+    } finally {
+      lock.unlock()
+    }
+  }
+}
 
 /** Shared article text rendering for Reader View and the future deterministic Settings preview. */
 @Composable
@@ -115,6 +139,12 @@ internal fun ReaderBlockView(
           },
         ),
     ) {
+      val style = readerTextStyle(block, settings, fontFamily)
+      val extraLine = if (block.trailing != null && pageBlock.trailingOnOwnLine) {
+        with(LocalDensity.current) { style.lineHeight.toDp() }
+      } else {
+        0.dp
+      }
       BasicText(
         text = pageBlock.text,
         modifier = Modifier
@@ -122,18 +152,39 @@ internal fun ReaderBlockView(
           .padding(
             start = metrics.contentPadding + metrics.borderWidth,
             end = metrics.contentPadding +
-              if (metrics.startBorderOnly) 0.dp else metrics.borderWidth,
+              (if (metrics.startBorderOnly) 0.dp else metrics.borderWidth) +
+              with(LocalDensity.current) { pageBlock.endInsetPx.toDp() },
             top = if (pageBlock.showTopChrome) metrics.contentPadding else 0.dp,
-            bottom = if (pageBlock.showBottomChrome) metrics.contentPadding else 0.dp,
+            bottom = (if (pageBlock.showBottomChrome) metrics.contentPadding else 0.dp) +
+              extraLine,
           ),
-        style = readerTextStyle(block, settings, fontFamily),
+        style = style,
         softWrap = true,
         overflow = TextOverflow.Clip,
         onTextLayout = onTextLayout ?: {},
       )
+      if (block.trailing != null) {
+        BasicText(
+          text = block.trailing,
+          modifier = Modifier.align(Alignment.BottomEnd),
+          style = style,
+          softWrap = false,
+        )
+      }
     }
   }
 }
+
+private fun TextLayoutResult.toReaderLines(offset: Int): List<ReaderTextLine> =
+  (0 until lineCount).map { index ->
+    val top = if (index == 0) 0f else getLineTop(index)
+    val bottom = if (index == lineCount - 1) size.height.toFloat() else getLineBottom(index)
+    ReaderTextLine(
+      start = offset + getLineStart(index),
+      end = offset + getLineEnd(index),
+      heightPx = (bottom - top).roundToInt(),
+    )
+  }
 
 @Composable
 internal fun rememberMeasuredReaderBlocks(
@@ -144,6 +195,7 @@ internal fun rememberMeasuredReaderBlocks(
 ): List<MeasuredReaderBlock>? {
   val density = LocalDensity.current
   val textMeasurer = rememberTextMeasurer()
+  val session = remember(textMeasurer) { ReaderTextMeasurementSession(textMeasurer) }
   return produceState<List<MeasuredReaderBlock>?>(
     initialValue = null,
     blocks,
@@ -151,7 +203,7 @@ internal fun rememberMeasuredReaderBlocks(
     fontFamily,
     availableTextWidthPx,
     density,
-    textMeasurer,
+    session,
   ) {
     value = null
     value = withContext(Dispatchers.Default) {
@@ -166,39 +218,63 @@ internal fun rememberMeasuredReaderBlocks(
           val horizontalChrome = (
             metrics.horizontalInset + metrics.contentPadding * 2 + horizontalBorder
             ).roundToPx()
-          val layout = textMeasurer.measure(
-            text = block.text,
-            style = readerTextStyle(block, settings, fontFamily),
-            overflow = TextOverflow.Clip,
-            softWrap = true,
-            maxLines = Int.MAX_VALUE,
-            constraints = Constraints(
-              maxWidth = (availableTextWidthPx - horizontalChrome).coerceAtLeast(1),
-            ),
-          )
-          val lines = (0 until layout.lineCount).map { index ->
-            val top = if (index == 0) 0f else layout.getLineTop(index)
-            val bottom = if (index == layout.lineCount - 1) {
-              layout.size.height.toFloat()
-            } else {
-              layout.getLineBottom(index)
-            }
-            ReaderTextLine(
-              start = layout.getLineStart(index),
-              end = layout.getLineEnd(index),
-              heightPx = (bottom - top).roundToInt(),
+          val style = readerTextStyle(block, settings, fontFamily)
+          val maxTextWidth = (availableTextWidthPx - horizontalChrome).coerceAtLeast(1)
+          val layout = session.withMeasure {
+            textMeasurer.measure(
+              text = block.text,
+              style = style,
+              overflow = TextOverflow.Clip,
+              softWrap = true,
+              maxLines = Int.MAX_VALUE,
+              constraints = Constraints(maxWidth = maxTextWidth),
             )
+          }
+          val trailingOnOwnLine = block.trailing?.let { trailing ->
+            if (layout.lineCount == 0) {
+              // Empty text (e.g. blank author with reading time): trailing always gets its own line.
+              true
+            } else {
+              val trailingWidth = session.withMeasure {
+                textMeasurer.measure(trailing, style, softWrap = false).size.width
+              }
+              layout.getLineRight(layout.lineCount - 1) + TRAILING_GAP.roundToPx() +
+                trailingWidth > maxTextWidth
+            }
+          } ?: false
+          val textLines = layout.toReaderLines(offset = 0)
+          val lines = if (trailingOnOwnLine) {
+            textLines + ReaderTextLine(
+              start = block.text.length,
+              end = block.text.length,
+              heightPx = style.lineHeight.roundToPx(),
+            )
+          } else {
+            textLines
           }
           val verticalBorder = if (metrics.startBorderOnly) 0.dp else metrics.borderWidth
           MeasuredReaderBlock(
             block = block,
             lines = lines,
+            trailingOnOwnLine = trailingOnOwnLine,
             topChromePx = (
               metrics.spaceBefore + metrics.contentPadding + verticalBorder
               ).roundToPx(),
             bottomChromePx = (
               metrics.spaceAfter + metrics.contentPadding + verticalBorder
               ).roundToPx(),
+            layoutFrom = { offset, insetPx ->
+              session.withMeasure {
+                textMeasurer.measure(
+                  text = block.text.subSequence(offset, block.text.length),
+                  style = style,
+                  overflow = TextOverflow.Clip,
+                  softWrap = true,
+                  maxLines = Int.MAX_VALUE,
+                  constraints = Constraints(maxWidth = (maxTextWidth - insetPx).coerceAtLeast(1)),
+                ).toReaderLines(offset)
+              }
+            },
           )
         }
       }

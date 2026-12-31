@@ -6,6 +6,8 @@
 - **Amended by:** ADR-0041 (Reader View page-turn interactions only)
 - **Amended by:** ADR-0042 (Reader View body-typeface family choices only)
 - **Amended by:** ADR-0045 (Reader View form sanitization only)
+- **Amended by:** ADR-0047 (proposed; link styling and article header only)
+- **Amended by:** ADR-0048 (proposed; pagination engine rules only)
 
 ## Context
 

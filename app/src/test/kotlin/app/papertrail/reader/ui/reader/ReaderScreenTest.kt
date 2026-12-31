@@ -81,6 +81,18 @@ class ReaderScreenTest {
   }
 
   @Test
+  fun turningPagesWithRegionsOrButtonsHidesControls() {
+    setReaderContent(settings = ReaderSettings())
+    clickRegion("Next page", index = 0)
+    composeRule.onNodeWithContentDescription("Back").assertDoesNotExist()
+
+    composeRule.onNodeWithContentDescription("Show reader controls").performClick()
+    composeRule.onNodeWithContentDescription("Back").assertExists()
+    pagingButton("Next page").performClick()
+    composeRule.onNodeWithContentDescription("Back").assertDoesNotExist()
+  }
+
+  @Test
   fun standardLayoutUsesComplementaryPageRegions() {
     setReaderContent(settings = ReaderSettings(showPagingButtons = false))
 
@@ -297,8 +309,13 @@ class ReaderScreenTest {
     }
   }
 
+  /** Page turns hide the controls, so reveal them again to read the page count. */
   private fun pageLabel(): String {
-    val nodes = composeRule.onAllNodes(hasText("Page ", substring = true)).fetchSemanticsNodes()
+    val label = hasText("Page ", substring = true)
+    if (composeRule.onAllNodes(label).fetchSemanticsNodes().isEmpty()) {
+      composeRule.onNodeWithContentDescription("Show reader controls").performClick()
+    }
+    val nodes = composeRule.onAllNodes(label).fetchSemanticsNodes()
     check(nodes.size == 1) { "Expected one page label, found ${nodes.size}" }
     return nodes.single().config[SemanticsProperties.Text].single().text
   }

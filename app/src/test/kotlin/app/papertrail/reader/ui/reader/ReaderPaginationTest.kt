@@ -128,6 +128,86 @@ class ReaderPaginationTest {
   }
 
   @Test
+  fun lastLinesOfAPageRepeatAtTopOfTheNext() {
+    val pages = paginateReaderBlocks(
+      listOf(measuredBlock("abcdefgh", lineHeight = 20)),
+      viewportHeightPx = 100,
+      overlapLines = 2,
+    )
+
+    assertEquals(listOf("abcde", "defgh"), pageTexts(pages))
+  }
+
+  @Test
+  fun pushedHeadingCarriesNoOverlap() {
+    val heading = measuredBlock("H", lineHeight = 20, kind = ReaderBlockKind.HEADING_1)
+
+    val pages = paginateReaderBlocks(
+      listOf(measuredBlock("abcd"), heading, measuredBlock("x")),
+      viewportHeightPx = 100,
+      overlapLines = 2,
+    )
+
+    assertEquals(listOf("abcd", "Hx"), pageTexts(pages))
+  }
+
+  @Test
+  fun overlapNeverCreatesAnOverlapOnlyPage() {
+    val pages = paginateReaderBlocks(
+      listOf(measuredBlock("abcde", lineHeight = 20)),
+      viewportHeightPx = 100,
+      overlapLines = 2,
+    )
+
+    assertEquals(listOf("abcde"), pageTexts(pages))
+  }
+
+  @Test
+  fun overlapSpansBlocksAndAlwaysProgresses() {
+    val pages = paginateReaderBlocks(
+      listOf(measuredBlock("abcd"), measuredBlock("ef"), measuredBlock("ghijkl")),
+      viewportHeightPx = 100,
+      overlapLines = 2,
+    )
+
+    assertEquals(listOf("abcde", "defgh", "ghijk", "jkl"), pageTexts(pages))
+  }
+
+  @Test
+  fun blankLinesAtPageStartArePruned() {
+    val pages = paginateReaderBlocks(
+      listOf(measuredBlock("ab", lineHeight = 50), measuredBlock("  \nc")),
+      viewportHeightPx = 100,
+    )
+
+    assertEquals(listOf("ab", "c"), pageTexts(pages).map { it.trim() })
+  }
+
+  @Test
+  fun linesInsideZoneAreRewrappedWithInset() {
+    val text = "abcdefgh"
+    val rewraps = mutableListOf<Pair<Int, Int>>()
+    val block = measuredBlock(text).copy(
+      layoutFrom = { offset, inset ->
+        rewraps += offset to inset
+        (offset until text.length).map { ReaderTextLine(it, it + 1, 20) }
+      },
+    )
+
+    val pages = paginateReaderBlocks(
+      listOf(block),
+      viewportHeightPx = 100,
+      zone = ReaderTextZone(startPx = 60, endPx = 100, insetPx = 10),
+    )
+
+    assertEquals(listOf("abcde", "fgh"), pageTexts(pages))
+    assertEquals(listOf(0, 10), pages[0].map { it.endInsetPx })
+    assertEquals(listOf("abc", "de"), pages[0].map { it.text.text })
+    assertEquals(listOf(0), pages[1].map { it.endInsetPx })
+    assertEquals(listOf(3 to 10, 5 to 0), rewraps)
+  }
+
+  @Test
   fun nonPositiveViewportProducesNoPages() {
     assertTrue(paginateReaderBlocks(listOf(measuredBlock("a")), 0).isEmpty())
   }

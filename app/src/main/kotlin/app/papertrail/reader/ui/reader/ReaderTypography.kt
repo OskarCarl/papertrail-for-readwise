@@ -85,7 +85,9 @@ internal fun readerTextStyle(
   fontFamily: FontFamily,
 ): TextStyle {
   val scale = when (block.kind) {
-    ReaderBlockKind.HEADING_1 -> 1.6f
+    ReaderBlockKind.TITLE, ReaderBlockKind.HEADING_1 -> 1.6f
+
+    ReaderBlockKind.AUTHOR -> 0.85f
 
     ReaderBlockKind.HEADING_2 -> 1.35f
 
@@ -98,7 +100,7 @@ internal fun readerTextStyle(
 
     else -> 1.0f
   }
-  val isHeading = block.kind in HEADING_KINDS
+  val isHeading = block.kind in HEADING_KINDS || block.kind == ReaderBlockKind.TITLE
   val fontSize = settings.fontSizeSp * scale
   return TextStyle(
     fontFamily = if (block.kind == ReaderBlockKind.CODE) FontFamily.Monospace else fontFamily,
@@ -130,6 +132,24 @@ internal data class ReaderBlockMetrics(
 internal fun readerBlockMetrics(block: ReaderBlock): ReaderBlockMetrics {
   val isHeading = block.kind in HEADING_KINDS
   return when (block.kind) {
+    ReaderBlockKind.TITLE -> ReaderBlockMetrics(
+      spaceBefore = 0.dp,
+      spaceAfter = 4.dp,
+      horizontalInset = 0.dp,
+      contentPadding = 0.dp,
+      borderWidth = 0.dp,
+      startBorderOnly = false,
+    )
+
+    ReaderBlockKind.AUTHOR -> ReaderBlockMetrics(
+      spaceBefore = 0.dp,
+      spaceAfter = 24.dp,
+      horizontalInset = 0.dp,
+      contentPadding = 0.dp,
+      borderWidth = 0.dp,
+      startBorderOnly = false,
+    )
+
     ReaderBlockKind.BLOCK_QUOTE -> ReaderBlockMetrics(
       spaceBefore = 8.dp,
       spaceAfter = 16.dp,

@@ -1,5 +1,8 @@
 package app.papertrail.reader.ui.reader
 
+import android.app.Application
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -8,28 +11,48 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class ReaderHtmlParserTest {
 
   private val parser = ReaderHtmlParser()
 
   @Test
+  fun httpsLinksAreUnderlinedBlackAndClickable() {
+    val text = ReaderHtmlParser().parse(
+      "<p>See <a href=\"https://example.com/x\">this</a> and <a href=\"http://example.com\">that</a></p>",
+    ).single().text
+
+    val link = text.getLinkAnnotations(0, text.length).single()
+    assertEquals("https://example.com/x", (link.item as LinkAnnotation.Url).url)
+    assertEquals("this", text.text.substring(link.start, link.end))
+    assertTrue(
+      text.spanStyles.any {
+        it.item.textDecoration == TextDecoration.Underline && it.item.color == Color.Black &&
+          it.start == link.start && it.end == link.end
+      },
+    )
+  }
+
+  @Test
   fun parsesSupportedBlocksAndInlineStyles() {
     val blocks = parser.parse(
       """
-      <html><body>
-        <h1>Heading</h1>
+      <h2>Heading</h2>
         <p>Hello <strong>bold</strong> and <em>italic</em> and <u>underlined</u>.<br>Next line</p>
         <blockquote>Quoted text</blockquote>
         <pre>  code&#10;    next line  </pre>
         <ol start="3"><li>Third</li><li>Fourth<ul><li>Nested</li></ul></li></ol>
-      </body></html>
       """.trimIndent(),
     )
 
     assertEquals(
       listOf(
-        ReaderBlockKind.HEADING_1,
+        ReaderBlockKind.HEADING_2,
         ReaderBlockKind.PARAGRAPH,
         ReaderBlockKind.BLOCK_QUOTE,
         ReaderBlockKind.CODE,
