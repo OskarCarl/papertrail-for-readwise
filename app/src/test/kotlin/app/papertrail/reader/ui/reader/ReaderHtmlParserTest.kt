@@ -202,8 +202,85 @@ class ReaderHtmlParserTest {
   @Test
   fun emptyOrNonTextContentProducesNoBlocks() {
     assertTrue(
-      parser.parse("<html><body><script>bad()</script><img src=\"x\"></body></html>").isEmpty(),
+      parser.parse("<html><body><script>bad()</script></body></html>").isEmpty(),
     )
+  }
+
+  @Test
+  fun parsesImagesFromFigures() {
+    val blocks = parser.parse(
+      """
+      <figure>
+        <img src="https://example.com/photo.jpg" alt="A photograph" width="800" height="600"/>
+        <figcaption>Caption text</figcaption>
+      </figure>
+      """.trimIndent(),
+    )
+
+    val imageBlock = blocks.first { it.kind == ReaderBlockKind.IMAGE }
+    assertEquals("A photograph", imageBlock.image?.alt)
+    assertEquals("https://example.com/photo.jpg", imageBlock.image?.url)
+    assertEquals(800, imageBlock.image?.widthPx)
+    assertEquals(600, imageBlock.image?.heightPx)
+    assertEquals(800f / 600f, imageBlock.image?.aspectRatio)
+  }
+
+  @Test
+  fun imageWithoutDimensionsUsesDefaultAspectRatio() {
+    val blocks = parser.parse(
+      """<figure><img src="https://example.com/photo.jpg" alt="Photo"/></figure>""",
+    )
+
+    val imageBlock = blocks.first { it.kind == ReaderBlockKind.IMAGE }
+    assertEquals(16f / 9f, imageBlock.image?.aspectRatio)
+  }
+
+  @Test
+  fun rejectsNonHttpsImageUrls() {
+    val blocks = parser.parse(
+      """
+      <figure><img src="http://example.com/insecure.jpg" alt="Insecure"/></figure>
+      <figure><img src="https://example.com/secure.jpg" alt="Secure"/></figure>
+      """.trimIndent(),
+    )
+
+    val imageBlocks = blocks.filter { it.kind == ReaderBlockKind.IMAGE }
+    assertEquals(1, imageBlocks.size)
+    assertEquals("https://example.com/secure.jpg", imageBlocks.single().image?.url)
+  }
+
+  @Test
+  fun rejectsImageUrlsWithoutHost() {
+    val blocks = parser.parse(
+      """<figure><img src="https:///path-only.jpg" alt="No host"/></figure>""",
+    )
+
+    assertTrue(blocks.none { it.kind == ReaderBlockKind.IMAGE })
+  }
+
+  @Test
+  fun imageWithEmptyAltStillProducesBlock() {
+    val blocks = parser.parse(
+      """<figure><img src="https://example.com/photo.jpg" alt=""/></figure>""",
+    )
+
+    val imageBlock = blocks.first { it.kind == ReaderBlockKind.IMAGE }
+    assertEquals("", imageBlock.image?.alt)
+    assertEquals("", imageBlock.text.text)
+  }
+
+  @Test
+  fun imagesInsideParagraphsAreSkippedInInlineText() {
+    val blocks = parser.parse(
+      """<p>Before <img src="https://example.com/inline.jpg" alt="Inline"/> after</p>""",
+    )
+
+    // Images inside <p> are dropped per ADR-0007's ~80% coverage trade-off;
+    // only container-level images (e.g. inside <figure>) become IMAGE blocks.
+    // The inline image's alt text must not leak into the paragraph text.
+    val paragraph = blocks.first { it.kind == ReaderBlockKind.PARAGRAPH }
+    assertEquals("Before after", paragraph.text.text)
+    assertTrue(blocks.none { it.kind == ReaderBlockKind.IMAGE })
   }
 
   @Test
@@ -211,7 +288,12 @@ class ReaderHtmlParserTest {
     val expectedKinds = mapOf(
       "interview-bold-speakers.html" to setOf(ReaderBlockKind.PARAGRAPH, ReaderBlockKind.HEADING_2),
       "longform-figures-lists.html" to
-        setOf(ReaderBlockKind.PARAGRAPH, ReaderBlockKind.HEADING_2, ReaderBlockKind.LIST_ITEM),
+        setOf(
+          ReaderBlockKind.PARAGRAPH,
+          ReaderBlockKind.HEADING_2,
+          ReaderBlockKind.LIST_ITEM,
+          ReaderBlockKind.IMAGE,
+        ),
       "essay-blockquotes-captions.html" to
         setOf(ReaderBlockKind.PARAGRAPH, ReaderBlockKind.HEADING_4, ReaderBlockKind.BLOCK_QUOTE),
     )
@@ -219,7 +301,10 @@ class ReaderHtmlParserTest {
       val blocks = parser.parse(SampleArticles.loadHtml(resource))
       assertTrue("$resource produced too few blocks", blocks.size > 10)
       assertTrue("$resource missing kinds", blocks.map { it.kind }.toSet().containsAll(kinds))
-      assertTrue(blocks.all { it.text.text.isNotBlank() })
+      // Text blocks must have non-blank text; image blocks may have empty alt text.
+      assertTrue(
+        blocks.filter { it.kind != ReaderBlockKind.IMAGE }.all { it.text.text.isNotBlank() },
+      )
       assertFalse(blocks.any { "example.invalid" in it.text.text })
     }
   }

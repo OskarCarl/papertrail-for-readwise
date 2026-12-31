@@ -177,6 +177,15 @@ internal fun readerBlockMetrics(block: ReaderBlock): ReaderBlockMetrics {
       startBorderOnly = false,
     )
 
+    ReaderBlockKind.IMAGE -> ReaderBlockMetrics(
+      spaceBefore = 8.dp,
+      spaceAfter = 16.dp,
+      horizontalInset = 0.dp,
+      contentPadding = 0.dp,
+      borderWidth = 0.dp,
+      startBorderOnly = false,
+    )
+
     else -> ReaderBlockMetrics(
       spaceBefore = if (isHeading) 24.dp else 0.dp,
       spaceAfter = if (isHeading) 12.dp else 16.dp,

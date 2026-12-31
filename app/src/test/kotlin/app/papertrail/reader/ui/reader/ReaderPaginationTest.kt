@@ -212,6 +212,93 @@ class ReaderPaginationTest {
     assertTrue(paginateReaderBlocks(listOf(measuredBlock("a")), 0).isEmpty())
   }
 
+  @Test
+  fun imageNeverSplitsAcrossPages() {
+    // "ab" = 2 lines × 20px = 40px. Image = 90px. Viewport = 100px.
+    // Page 1: "ab" (40px). Image (90px) doesn't fit (40+90=130 > 100), moves to page 2.
+    // Page 2: image (90px). "cd" lines (20px each) don't fit (90+20=110 > 100), move to page 3.
+    val image = measuredImageBlock(heightPx = 90)
+
+    val pages = paginateReaderBlocks(
+      listOf(measuredBlock("ab", lineHeight = 20), image, measuredBlock("cd", lineHeight = 20)),
+      viewportHeightPx = 100,
+    )
+
+    assertEquals(3, pages.size)
+    assertEquals("ab", pageTexts(pages)[0])
+    // Page 2 must contain the image block (and only the image).
+    val page2Kinds = pages[1].map { it.block.kind }
+    assertEquals(listOf(ReaderBlockKind.IMAGE), page2Kinds)
+    assertEquals("cd", pageTexts(pages)[2])
+  }
+
+  @Test
+  fun imageTallerThanViewportGetsOwnPage() {
+    val image = measuredImageBlock(heightPx = 150)
+
+    val pages = paginateReaderBlocks(
+      listOf(measuredBlock("ab", lineHeight = 20), image),
+      viewportHeightPx = 100,
+    )
+
+    assertEquals(2, pages.size)
+    assertEquals(ReaderBlockKind.IMAGE, pages[1].single().block.kind)
+  }
+
+  @Test
+  fun imageFitsOnCurrentPageWhenRoomAvailable() {
+    // "ab" = 2 lines × 20px = 40px. Image = 40px. "cd" = 2 lines × 10px = 20px.
+    // Total: 40 + 40 + 20 = 100px = viewport. Everything fits on one page.
+    val image = measuredImageBlock(heightPx = 40)
+
+    val pages = paginateReaderBlocks(
+      listOf(measuredBlock("ab", lineHeight = 20), image, measuredBlock("cd", lineHeight = 10)),
+      viewportHeightPx = 100,
+    )
+
+    assertEquals(1, pages.size)
+    assertEquals(3, pages.single().size)
+    assertEquals(ReaderBlockKind.IMAGE, pages.single()[1].block.kind)
+  }
+
+  @Test
+  fun imageIsNotTreatedAsBlankLineAtPageStart() {
+    // "ab" = 2 lines × 30px = 60px. Image = 50px. Viewport = 100px.
+    // 60 + 50 = 110 > 100, so image moves to page 2.
+    // Even with empty alt text, the image must NOT be pruned as a blank line.
+    val image = measuredImageBlock(heightPx = 50, altText = "")
+
+    val pages = paginateReaderBlocks(
+      listOf(measuredBlock("ab", lineHeight = 30), image),
+      viewportHeightPx = 100,
+    )
+
+    assertEquals(2, pages.size)
+    assertEquals(ReaderBlockKind.IMAGE, pages[1].single().block.kind)
+  }
+
+  @Test
+  fun imagesAreExcludedFromOverlap() {
+    // "abcd" = 4 lines × 20px = 80px. Image = 20px. "efgh" = 4 lines × 20px = 80px.
+    // Viewport = 100px, overlap = 2 lines.
+    val image = measuredImageBlock(heightPx = 20)
+
+    val pages = paginateReaderBlocks(
+      listOf(
+        measuredBlock("abcd", lineHeight = 20),
+        image,
+        measuredBlock("efgh", lineHeight = 20),
+      ),
+      viewportHeightPx = 100,
+      overlapLines = 2,
+    )
+
+    // Count total image block occurrences across all pages.
+    // With overlap, text lines repeat but images must appear exactly once.
+    val totalImageBlocks = pages.flatten().count { it.block.kind == ReaderBlockKind.IMAGE }
+    assertEquals(1, totalImageBlocks)
+  }
+
   private fun pageTexts(pages: List<List<ReaderPageBlock>>): List<String> =
     pages.map { page -> page.joinToString(separator = "") { it.text.text } }
 
@@ -230,6 +317,33 @@ class ReaderPaginationTest {
       },
       topChromePx = topChrome,
       bottomChromePx = bottomChrome,
+    )
+  }
+
+  private fun measuredImageBlock(
+    heightPx: Int,
+    altText: String = "Image",
+    topChrome: Int = 0,
+    bottomChrome: Int = 0,
+  ): MeasuredReaderBlock {
+    val image = ReaderImage(
+      url = "https://example.com/image.png",
+      alt = altText,
+      widthPx = 800,
+      heightPx = 600,
+    )
+    return MeasuredReaderBlock(
+      block = ReaderBlock(
+        kind = ReaderBlockKind.IMAGE,
+        text = AnnotatedString(altText),
+        image = image,
+      ),
+      lines = listOf(
+        ReaderTextLine(start = 0, end = altText.length, heightPx = heightPx),
+      ),
+      topChromePx = topChrome,
+      bottomChromePx = bottomChrome,
+      layoutFrom = null,
     )
   }
 }

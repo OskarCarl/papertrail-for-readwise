@@ -109,6 +109,22 @@ internal fun ReaderBlockView(
 ) {
   val block = pageBlock.block
   val metrics = readerBlockMetrics(block)
+
+  // Image blocks render as placeholders, not text (ADR-0021).
+  if (block.kind == ReaderBlockKind.IMAGE && block.image != null) {
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(
+          top = if (pageBlock.showTopChrome) metrics.spaceBefore else 0.dp,
+          bottom = if (pageBlock.showBottomChrome) metrics.spaceAfter else 0.dp,
+        ),
+    ) {
+      ReaderImageBlock(image = block.image)
+    }
+    return
+  }
+
   val borderColor = Color.Black
   Column(
     modifier = Modifier
@@ -218,6 +234,40 @@ internal fun rememberMeasuredReaderBlocks(
           val horizontalChrome = (
             metrics.horizontalInset + metrics.contentPadding * 2 + horizontalBorder
             ).roundToPx()
+          val verticalBorder = if (metrics.startBorderOnly) 0.dp else metrics.borderWidth
+          val topChromePx = (
+            metrics.spaceBefore + metrics.contentPadding + verticalBorder
+            ).roundToPx()
+          val bottomChromePx = (
+            metrics.spaceAfter + metrics.contentPadding + verticalBorder
+            ).roundToPx()
+
+          // Images are atomic blocks: a single "line" spanning the full image height.
+          // They never split across pages (ADR-0012, ADR-0024) and never re-wrap.
+          // Vertical spacing comes solely from topChromePx/bottomChromePx (block metrics);
+          // ReaderImageBlock adds no extra padding, so measured and rendered heights match.
+          if (block.kind == ReaderBlockKind.IMAGE && block.image != null) {
+            val maxImageWidth = (availableTextWidthPx - horizontalChrome).coerceAtLeast(1)
+            val imageHeightPx = (maxImageWidth / block.image.aspectRatio).toInt()
+            // Caption height uses the same line height and spacing as the rendered
+            // MaterialTheme.typography.bodySmall caption in ReaderImageBlock.
+            val captionHeightPx = if (block.image.alt.isNotEmpty()) {
+              IMAGE_CAPTION_LINE_HEIGHT.toPx().roundToInt() + IMAGE_CAPTION_SPACE.roundToPx()
+            } else {
+              0
+            }
+            val totalHeight = imageHeightPx + captionHeightPx
+            return@with MeasuredReaderBlock(
+              block = block,
+              lines = listOf(
+                ReaderTextLine(start = 0, end = block.text.length, heightPx = totalHeight),
+              ),
+              topChromePx = topChromePx,
+              bottomChromePx = bottomChromePx,
+              layoutFrom = null, // Images never re-wrap around floating buttons.
+            )
+          }
+
           val style = readerTextStyle(block, settings, fontFamily)
           val maxTextWidth = (availableTextWidthPx - horizontalChrome).coerceAtLeast(1)
           val layout = session.withMeasure {
@@ -252,17 +302,12 @@ internal fun rememberMeasuredReaderBlocks(
           } else {
             textLines
           }
-          val verticalBorder = if (metrics.startBorderOnly) 0.dp else metrics.borderWidth
           MeasuredReaderBlock(
             block = block,
             lines = lines,
             trailingOnOwnLine = trailingOnOwnLine,
-            topChromePx = (
-              metrics.spaceBefore + metrics.contentPadding + verticalBorder
-              ).roundToPx(),
-            bottomChromePx = (
-              metrics.spaceAfter + metrics.contentPadding + verticalBorder
-              ).roundToPx(),
+            topChromePx = topChromePx,
+            bottomChromePx = bottomChromePx,
             layoutFrom = { offset, insetPx ->
               session.withMeasure {
                 textMeasurer.measure(

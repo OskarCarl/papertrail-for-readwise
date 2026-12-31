@@ -75,6 +75,17 @@ class ReaderHtmlParser {
             parseList(node, depth = 0, blocks = blocks)
           }
 
+          "img" -> {
+            flushInline()
+            parseImage(node)?.let { image ->
+              blocks += ReaderBlock(
+                kind = ReaderBlockKind.IMAGE,
+                text = AnnotatedString(image.alt),
+                image = image,
+              )
+            }
+          }
+
           "br" -> inline.append('\n')
 
           in CONTAINER_TAGS -> {
@@ -139,7 +150,14 @@ class ReaderHtmlParser {
 
         is Element -> when (node.normalName()) {
           in REMOVED_TAGS -> Unit
+
           "br" -> builder.append('\n')
+
+          // Images inside inline context (e.g. <p><img/></p>) are dropped per ADR-0007's
+          // ~80% coverage trade-off. Images at container level (e.g. <figure><img/></figure>)
+          // are extracted as IMAGE blocks by parseContainer.
+          "img" -> Unit
+
           else -> builder.appendInline(node)
         }
 
@@ -170,6 +188,7 @@ class ReaderHtmlParser {
           is Element -> when (node.normalName()) {
             in REMOVED_TAGS -> Unit
             "br" -> append('\n')
+            "img" -> Unit // Images are extracted as blocks at container level.
             else -> appendInline(node, depth + 1)
           }
 
@@ -239,6 +258,7 @@ class ReaderHtmlParser {
         is Element -> when (node.normalName()) {
           in REMOVED_TAGS -> Unit
           "br" -> text.append('\n')
+          "img" -> Unit // Images are blocks, not inline text.
           else -> node.childNodes().asReversed().forEach { pending.addLast(it) }
         }
 
@@ -261,6 +281,25 @@ class ReaderHtmlParser {
     if (href.isEmpty()) return null
     val uri = runCatching { Uri.parse(href) }.getOrNull() ?: return null
     return href.takeIf {
+      uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrEmpty()
+    }
+  }
+
+  /** Extracts image data from an `<img>` element; returns null for invalid/non-HTTPS sources (ADR-0023). */
+  private fun parseImage(element: Element): ReaderImage? {
+    val url = element.safeImageUrl() ?: return null
+    val alt = element.attr("alt").trim()
+    val width = element.attr("width").toIntOrNull()?.takeIf { it > 0 }
+    val height = element.attr("height").toIntOrNull()?.takeIf { it > 0 }
+    return ReaderImage(url = url, alt = alt, widthPx = width, heightPx = height)
+  }
+
+  /** Only https image sources with a valid host are accepted (ADR-0023); anything else is rejected. */
+  private fun Element.safeImageUrl(): String? {
+    val src = attr("src").trim()
+    if (src.isEmpty()) return null
+    val uri = runCatching { Uri.parse(src) }.getOrNull() ?: return null
+    return src.takeIf {
       uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrEmpty()
     }
   }

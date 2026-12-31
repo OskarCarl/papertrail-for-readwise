@@ -44,7 +44,9 @@ private class PageSegment(
 )
 
 private fun MeasuredReaderBlock.isBlankLine(line: ReaderTextLine): Boolean =
-  block.trailing == null && block.text.text.substring(line.start, line.end).isBlank()
+  block.kind != ReaderBlockKind.IMAGE &&
+    block.trailing == null &&
+    block.text.text.substring(line.start, line.end).isBlank()
 
 /**
  * Paginates measured lines without losing article text. The last [overlapLines] lines of each page
@@ -78,8 +80,10 @@ internal fun paginateReaderBlocks(
     var height = 0
     val maxHeight = viewportHeightPx / 2
     walk@ for (segment in segments.asReversed()) {
-      // Skip blocks with trailing text (e.g. the author row) but continue collecting from earlier ones.
+      // Skip blocks with trailing text (e.g. the author row) and image blocks;
+      // continue collecting from earlier ones.
       if (segment.measured.block.trailing != null) continue
+      if (segment.measured.block.kind == ReaderBlockKind.IMAGE) continue
       var from = segment.lines.size
       while (from > 0 && remaining > 0) {
         val lineHeight = segment.lines[from - 1].heightPx
