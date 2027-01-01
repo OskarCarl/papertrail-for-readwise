@@ -91,6 +91,7 @@ ADRs are ordered so that later ADRs reference earlier ones. ADR-0001 is a pure o
 | [0045](0045-reader-view-form-text-preservation.md) | Reader View Form Text Preservation | accepted |
 | [0047](0047-reader-view-page-frame-and-header.md) | Reader View Page Frame and Header | accepted |
 | [0048](0048-reader-view-pagination-refinements.md) | Reader View Pagination Refinements | accepted |
+| [0049](0049-reader-view-image-sizing-limits.md) | Reader View Image Sizing Limits | accepted |
 
 ### WebView
 

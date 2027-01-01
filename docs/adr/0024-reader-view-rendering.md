@@ -8,6 +8,7 @@
 - **Amended by:** ADR-0045 (Reader View form sanitization only)
 - **Amended by:** ADR-0047 (link styling and article header only)
 - **Amended by:** ADR-0048 (pagination engine rules only)
+- **Amended by:** ADR-0049 (image display sizing only)
 
 ## Context
 
