@@ -9,6 +9,7 @@ import app.papertrail.reader.auth.OAuthAuthRepository
 import app.papertrail.reader.auth.OAuthClient
 import app.papertrail.reader.auth.TokenStorage
 import app.papertrail.reader.data.ArticleRepository
+import app.papertrail.reader.data.image.ReaderImageStore
 import app.papertrail.reader.data.local.AppDatabase
 import app.papertrail.reader.data.local.FileArticleContentStore
 import app.papertrail.reader.settings.DataStoreSettingsRepository
@@ -54,11 +55,22 @@ class AppContainer(
     appContext.settingsDataStore,
   )
 
+  // Image cache: bytes in noBackupFilesDir/images (excluded from auto-backup per ADR-0021),
+  // metadata in Room image_cache table. Coil disk cache is disabled — this store owns
+  // persistence (ADR-0021).
+  val readerImageStore: ReaderImageStore = ReaderImageStore(
+    imagesDir = File(appContext.noBackupFilesDir, "images"),
+    imageCacheDao = database.imageCacheDao(),
+  )
+
   val authRepository: AuthRepository = authRepositoryDecorator.decorate(
     OAuthAuthRepository(
       tokenStorage = TokenStorage(appContext),
       oAuthClient = OAuthClient(httpClient),
-      accountDataWipe = AccountDataWipe { articleRepository.clearCache() },
+      accountDataWipe = AccountDataWipe {
+        articleRepository.clearCache()
+        readerImageStore.clear() // Cached images + metadata are account data (ADR-0025).
+      },
     ),
     articleRepository,
   )

@@ -238,6 +238,7 @@ class ReaderScreenTest {
           article = article,
           blocks = blocks,
           settings = settings,
+          imageStore = null,
           onBack = {},
           modifier = Modifier.size(320.dp, 240.dp),
         )
@@ -281,6 +282,7 @@ class ReaderScreenTest {
           article = article,
           blocks = blocks,
           settings = settings,
+          imageStore = null,
           onBack = onBack,
           modifier = Modifier.size(screenWidthDp.dp, 240.dp),
         )

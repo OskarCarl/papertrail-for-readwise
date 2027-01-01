@@ -160,6 +160,12 @@ dependencies {
   // Native article HTML parsing; no WebView or JavaScript (ADR-0024).
   implementation(libs.ksoup)
 
+  // Image loading for Reader View (ADR-0021, ADR-0023, ADR-0024).
+  // Coil disk cache is disabled per ADR-0021; this store owns persistence.
+  // No coil-network artifact: downloads go through ReaderImageStore's own ktor client.
+  implementation(libs.coil.compose)
+  implementation(libs.coil.svg)
+
   // Room local caching and bounded, metadata-only lists (ADR-0010, ADR-0032)
   implementation(libs.androidx.room.runtime)
   implementation(libs.androidx.room.ktx)

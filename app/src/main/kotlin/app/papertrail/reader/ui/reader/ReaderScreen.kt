@@ -71,6 +71,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.papertrail.reader.R
 import app.papertrail.reader.data.Article
+import app.papertrail.reader.data.image.ReaderImageStore
 import app.papertrail.reader.settings.ReaderPageTurnLayout
 import app.papertrail.reader.settings.ReaderSettings
 import app.papertrail.reader.ui.eink.EinkBlack
@@ -132,6 +133,7 @@ fun ReaderScreen(viewModel: ReaderViewModel, onBack: () -> Unit, modifier: Modif
           article = state.article,
           blocks = state.blocks,
           settings = readerSettings,
+          imageStore = viewModel.imageStore,
           onBack = onBack,
           modifier = modifier,
         )
@@ -146,6 +148,7 @@ internal fun ReaderArticle(
   article: Article,
   blocks: List<ReaderBlock>,
   settings: ReaderSettings,
+  imageStore: ReaderImageStore?,
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -154,6 +157,7 @@ internal fun ReaderArticle(
   var pageIndex by rememberSaveable(article.id) { mutableIntStateOf(0) }
   var pageCount by remember(article.id) { mutableIntStateOf(1) }
   var readerUiVisible by rememberSaveable(article.id) { mutableStateOf(true) }
+  val imageStateStore = rememberReaderImageStateStore(article.id)
 
   fun previousPage() {
     readerUiVisible = false
@@ -203,146 +207,167 @@ internal fun ReaderArticle(
       .focusRequester(focusRequester)
       .focusable(),
   ) {
-    // Below the text so links get taps first; text outside links lets taps fall through.
-    ReaderTapRegions(
-      settings = settings,
-      contentDescription = stringResource(
-        if (readerUiVisible) R.string.reader_hide_controls else R.string.reader_show_controls,
-      ),
-      onToggleReaderUi = ::toggleReaderUi,
-      onPrevious = ::previousPage,
-      onNext = ::nextPage,
-    )
-
-    BoxWithConstraints(
-      modifier = Modifier.fillMaxSize().padding(top = topMargin, bottom = bottomMargin),
-    ) {
-      val density = LocalDensity.current
-      val viewportHeight = with(density) { maxHeight.roundToPx() }
-      val horizontalMargins = with(density) { settings.horizontalMarginsDp.dp.roundToPx() }
-      val readingTime = if (article.readingTimeMinutes > 0) {
-        "·\u00A0" + stringResource(R.string.reading_time, article.readingTimeMinutes)
-      } else {
-        null
-      }
-      val displayBlocks = remember(blocks, readingTime) {
-        blocks.map { block ->
-          if (block.kind == ReaderBlockKind.AUTHOR) block.copy(trailing = readingTime) else block
-        }
-      }
-      val measuredBlocks = rememberMeasuredReaderBlocks(
-        blocks = displayBlocks,
+    CompositionLocalProvider(LocalReaderImageStateStore provides imageStateStore) {
+      // Below the text so links get taps first; text outside links lets taps fall through.
+      ReaderTapRegions(
         settings = settings,
-        fontFamily = fontFamily,
-        availableTextWidthPx = constraints.maxWidth - horizontalMargins * 2,
+        contentDescription = stringResource(
+          if (readerUiVisible) R.string.reader_hide_controls else R.string.reader_show_controls,
+        ),
+        onToggleReaderUi = ::toggleReaderUi,
+        onPrevious = ::previousPage,
+        onNext = ::nextPage,
       )
-      val buttonsZone = if (settings.showPagingButtons) {
-        with(density) {
-          // Text must clear the buttons' column (edge padding + button) and their stacked height.
-          val inset = (
-            (PAGING_BUTTONS_PADDING + PAGING_BUTTON_SIZE + PAGING_BUTTONS_CLEARANCE).roundToPx() -
-              horizontalMargins
-            ).coerceAtMost((constraints.maxWidth - horizontalMargins * 2) / 2)
-          // The page area is READER_EDGE_MARGIN_EXTRA from the screen edge the buttons sit near.
-          val height = (
-            PAGING_BUTTONS_PADDING - READER_EDGE_MARGIN_EXTRA + PAGING_BUTTON_SIZE * 2 +
-              PAGING_BUTTON_GAP + PAGING_BUTTONS_CLEARANCE
-            ).roundToPx()
-          when {
-            inset <= 0 -> null
 
-            settings.pageTurnLayout == ReaderPageTurnLayout.STANDARD ->
-              ReaderTextZone(viewportHeight - height, viewportHeight, inset)
-
-            else -> ReaderTextZone(0, height, inset)
-          }
-        }
-      } else {
-        null
-      }
-      val pages by produceState(
-        initialValue = emptyList<List<ReaderPageBlock>>(),
-        measuredBlocks,
-        viewportHeight,
-        buttonsZone,
+      BoxWithConstraints(
+        modifier = Modifier.fillMaxSize().padding(top = topMargin, bottom = bottomMargin),
       ) {
-        // Re-wrapping text around the buttons measures text, so keep this off the main thread.
-        value = measuredBlocks?.let {
-          withContext(Dispatchers.Default) {
-            paginateReaderBlocks(it, viewportHeight, READER_PAGE_OVERLAP_LINES, buttonsZone)
+        val density = LocalDensity.current
+        val viewportHeight = with(density) { maxHeight.roundToPx() }
+        val horizontalMargins = with(density) { settings.horizontalMarginsDp.dp.roundToPx() }
+        val readingTime = if (article.readingTimeMinutes > 0) {
+          "·\u00A0" + stringResource(R.string.reading_time, article.readingTimeMinutes)
+        } else {
+          null
+        }
+        val displayBlocks = remember(blocks, readingTime) {
+          blocks.map { block ->
+            if (block.kind == ReaderBlockKind.AUTHOR) block.copy(trailing = readingTime) else block
           }
-        }.orEmpty()
-      }
-      LaunchedEffect(pages) {
-        // Pages are empty while (re)measuring; keep the current page index until real pages exist.
-        if (pages.isEmpty()) return@LaunchedEffect
-        pageCount = pages.size
-        if (pageIndex >= pageCount) pageIndex = pageCount - 1
-      }
-      if (pages.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-          Text(text = stringResource(R.string.loading_article))
         }
-      } else {
-        CompositionLocalProvider(LocalUriHandler provides rememberSafeUriHandler()) {
-          ReaderPageText(
-            blocks = pages[pageIndex.coerceIn(pages.indices)],
-            settings = settings,
-            fontFamily = fontFamily,
-            modifier = Modifier.fillMaxSize(),
-          )
+        // Collect loaded image dimensions — reading the mutableStateMapOf inside the
+        // state store registers a snapshot read, so Compose re-runs this block (and
+        // remeasurement + pagination) whenever an image finishes loading (ADR-0024).
+        val loadedImages = buildMap {
+          displayBlocks.forEach { block ->
+            if (block.kind == ReaderBlockKind.IMAGE && block.image != null) {
+              val state = imageStateStore.stateFor(block.image.url)
+              val widthPx = state.widthPx
+              val heightPx = state.heightPx
+              if (widthPx != null && heightPx != null && widthPx > 0 && heightPx > 0) {
+                put(block.image.url, LoadedImageDimensions(widthPx, heightPx))
+              }
+            }
+          }
         }
-      }
-    }
+        val measuredBlocks = rememberMeasuredReaderBlocks(
+          blocks = displayBlocks,
+          settings = settings,
+          fontFamily = fontFamily,
+          availableTextWidthPx = constraints.maxWidth - horizontalMargins * 2,
+          availablePageHeightPx = viewportHeight,
+          loadedImages = loadedImages,
+        )
+        val buttonsZone = if (settings.showPagingButtons) {
+          with(density) {
+            // Text must clear the buttons' column (edge padding + button) and their stacked height.
+            val inset = (
+              (PAGING_BUTTONS_PADDING + PAGING_BUTTON_SIZE + PAGING_BUTTONS_CLEARANCE).roundToPx() -
+                horizontalMargins
+              ).coerceAtMost((constraints.maxWidth - horizontalMargins * 2) / 2)
+            // The page area is READER_EDGE_MARGIN_EXTRA from the screen edge the buttons sit near.
+            val height = (
+              PAGING_BUTTONS_PADDING - READER_EDGE_MARGIN_EXTRA + PAGING_BUTTON_SIZE * 2 +
+                PAGING_BUTTON_GAP + PAGING_BUTTONS_CLEARANCE
+              ).roundToPx()
+            when {
+              inset <= 0 -> null
 
-    if (readerUiVisible) {
-      ReaderTopBar(
-        onBack = onBack,
-        modifier = Modifier.align(Alignment.TopCenter),
-        actions = if (
-          settings.showPagingButtons &&
-          settings.pageTurnLayout == ReaderPageTurnLayout.SWITCHED
-        ) {
-          {
-            ReaderPagingButtons(
-              pageIndex = pageIndex,
-              pageCount = pageCount,
-              pageTurnLayout = settings.pageTurnLayout,
-              onPrevious = ::previousPage,
-              onNext = ::nextPage,
-              applyLayoutInsets = false,
-            )
+              settings.pageTurnLayout == ReaderPageTurnLayout.STANDARD ->
+                ReaderTextZone(viewportHeight - height, viewportHeight, inset)
+
+              else -> ReaderTextZone(0, height, inset)
+            }
           }
         } else {
           null
-        },
-      )
-      ReaderPageCountPill(
-        pageIndex = pageIndex,
-        pageCount = pageCount,
-        modifier = Modifier.align(Alignment.BottomCenter),
-      )
-    }
+        }
+        val pages by produceState(
+          initialValue = emptyList<List<ReaderPageBlock>>(),
+          measuredBlocks,
+          viewportHeight,
+          buttonsZone,
+        ) {
+          // Re-wrapping text around the buttons measures text, so keep this off the main thread.
+          value = measuredBlocks?.let {
+            withContext(Dispatchers.Default) {
+              paginateReaderBlocks(it, viewportHeight, READER_PAGE_OVERLAP_LINES, buttonsZone)
+            }
+          }.orEmpty()
+        }
+        LaunchedEffect(pages) {
+          // Pages are empty while (re)measuring; keep the current page index until real pages exist.
+          if (pages.isEmpty()) return@LaunchedEffect
+          pageCount = pages.size
+          if (pageIndex >= pageCount) pageIndex = pageCount - 1
+        }
+        if (pages.isEmpty()) {
+          Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(text = stringResource(R.string.loading_article))
+          }
+        } else {
+          CompositionLocalProvider(LocalUriHandler provides rememberSafeUriHandler()) {
+            ReaderPageText(
+              blocks = pages[pageIndex.coerceIn(pages.indices)],
+              settings = settings,
+              fontFamily = fontFamily,
+              imageStore = imageStore,
+              articleId = article.id,
+              modifier = Modifier.fillMaxSize(),
+            )
+          }
+        }
+      }
 
-    if (
-      settings.showPagingButtons &&
-      (settings.pageTurnLayout == ReaderPageTurnLayout.STANDARD || !readerUiVisible)
-    ) {
-      ReaderPagingButtons(
-        pageIndex = pageIndex,
-        pageCount = pageCount,
-        pageTurnLayout = settings.pageTurnLayout,
-        onPrevious = ::previousPage,
-        onNext = ::nextPage,
-        modifier = Modifier.align(
-          if (settings.pageTurnLayout == ReaderPageTurnLayout.STANDARD) {
-            Alignment.BottomEnd
+      if (readerUiVisible) {
+        ReaderTopBar(
+          onBack = onBack,
+          modifier = Modifier.align(Alignment.TopCenter),
+          actions = if (
+            settings.showPagingButtons &&
+            settings.pageTurnLayout == ReaderPageTurnLayout.SWITCHED
+          ) {
+            {
+              ReaderPagingButtons(
+                pageIndex = pageIndex,
+                pageCount = pageCount,
+                pageTurnLayout = settings.pageTurnLayout,
+                onPrevious = ::previousPage,
+                onNext = ::nextPage,
+                applyLayoutInsets = false,
+              )
+            }
           } else {
-            Alignment.TopEnd
+            null
           },
-        ),
-      )
-    }
+        )
+        ReaderPageCountPill(
+          pageIndex = pageIndex,
+          pageCount = pageCount,
+          modifier = Modifier.align(Alignment.BottomCenter),
+        )
+      }
+
+      if (
+        settings.showPagingButtons &&
+        (settings.pageTurnLayout == ReaderPageTurnLayout.STANDARD || !readerUiVisible)
+      ) {
+        ReaderPagingButtons(
+          pageIndex = pageIndex,
+          pageCount = pageCount,
+          pageTurnLayout = settings.pageTurnLayout,
+          onPrevious = ::previousPage,
+          onNext = ::nextPage,
+          modifier = Modifier.align(
+            if (settings.pageTurnLayout == ReaderPageTurnLayout.STANDARD) {
+              Alignment.BottomEnd
+            } else {
+              Alignment.TopEnd
+            },
+          ),
+        )
+      }
+    } // CompositionLocalProvider(LocalReaderImageStateStore)
   }
 }
 

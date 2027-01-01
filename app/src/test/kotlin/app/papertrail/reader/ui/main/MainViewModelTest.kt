@@ -57,7 +57,10 @@ class MainViewModelTest {
     val state = viewModel.requireUiState()
     val articles = viewModel.articles.take(1).asSnapshot()
     assertEquals(ArticleLocation.INBOX, state.selectedLocation)
-    assertEquals(listOf("sample-inbox-2", "sample-inbox-1"), articles.map { it.id })
+    assertEquals(
+      listOf("sample-inbox-images", "sample-inbox-2", "sample-inbox-1"),
+      articles.map { it.id },
+    )
     assertFalse(state.isRefreshing)
     assertNull(viewModel.toastMessage.value)
   }

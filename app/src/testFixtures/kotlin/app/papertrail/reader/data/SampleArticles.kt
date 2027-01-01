@@ -1,5 +1,7 @@
 package app.papertrail.reader.data
 
+import app.papertrail.reader.data.image.SampleImageFixtures
+
 private data class SampleArticleFixture(val article: Article, val htmlContent: String?)
 
 /**
@@ -153,6 +155,21 @@ object SampleArticles {
           "forces both author and reader to prioritize what matters.",
       ),
     ),
+    SampleArticleFixture(
+      article = Article(
+        id = SampleImageFixtures.SAMPLE_ARTICLE_ID,
+        title = "Image loading sample: cached images, placeholders, and repagination",
+        author = "Papertrail Debug",
+        readingTimeMinutes = 2,
+        location = ArticleLocation.INBOX,
+        url = "https://example.invalid/read/${SampleImageFixtures.SAMPLE_ARTICLE_ID}",
+        sourceUrl = "https://example.invalid/source/${SampleImageFixtures.SAMPLE_ARTICLE_ID}",
+        siteName = "Example Site",
+        wordCount = 400,
+        savedAt = "2026-12-28T08:00:00Z",
+      ),
+      htmlContent = sampleImageHtml(),
+    ),
   )
 
   /**
@@ -236,4 +253,26 @@ object SampleArticles {
     "<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. " +
     "Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</p>" +
     "<h2>Key takeaways</h2><ul><li>First principle</li><li>Second principle</li></ul>"
+
+  /**
+   * Body for the image-loading sample. Both images are pre-seeded into the image cache
+   * ([SampleImageFixtures]), so Reader View renders them with no network request. The first
+   * declares a wrong 1:1 ratio and the second none, so both visibly repaginate to their real
+   * ratios once decoded (ADR-0024).
+   */
+  private fun sampleImageHtml() =
+    "<p>This debug-only article demonstrates Reader View image loading without any network " +
+      "requests. Both images below are served from the local image cache, pre-loaded from " +
+      "bundled fixtures.</p>" +
+      "<img src=\"${SampleImageFixtures.wideImage.url}\" " +
+      "alt=\"Wide test pattern, real ratio 2:1\" width=\"600\" height=\"600\"/>" +
+      "<p>The first image declares a 1:1 ratio in HTML, but the cached file is really 2:1. " +
+      "Once it decodes, the real dimensions trigger repagination (ADR-0024) and the text " +
+      "below shifts.</p>" +
+      "<img src=\"${SampleImageFixtures.tallImage.url}\" " +
+      "alt=\"Tall test pattern, real ratio 1:2\"/>" +
+      "<p>The second image declares no dimensions: it starts as a 16:9 placeholder and " +
+      "repaginates to its real 1:2 ratio after loading.</p>" +
+      "<p>An image that is not cached shows the e-ink placeholder; tapping it retries the " +
+      "download, which fails without a network by design (ADR-0021).</p>"
 }

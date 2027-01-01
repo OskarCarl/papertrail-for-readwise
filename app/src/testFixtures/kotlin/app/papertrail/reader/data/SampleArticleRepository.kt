@@ -10,6 +10,8 @@ class SampleArticleRepository(
   private val articleDao: ArticleDao,
   private val delegate: RoomArticleRepository,
   private val clock: () -> Long = { System.currentTimeMillis() },
+  /** Extra one-time seeding (e.g. image cache fixtures) run when the empty cache is populated. */
+  private val seedExtras: (suspend () -> Unit)? = null,
 ) : ArticleRepository by delegate {
 
   private val mutationMutex = Mutex()
@@ -22,6 +24,7 @@ class SampleArticleRepository(
         SampleArticles.all.map { article -> article.toEntity(cachedAtEpoch = now) },
       )
       SampleArticles.htmlById.keys.forEach { id -> delegate.getArticleHtml(id) }
+      seedExtras?.invoke()
     }
   }
 

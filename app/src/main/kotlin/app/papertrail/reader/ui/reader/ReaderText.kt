@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -23,6 +25,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import app.papertrail.reader.data.image.ReaderImageStore
 import app.papertrail.reader.settings.ReaderSettings
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.math.roundToInt
@@ -30,6 +33,72 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private val TRAILING_GAP = 12.dp
+
+/**
+ * Maximum factor by which an image may be upscaled beyond its intrinsic pixel width.
+ * Decorative images are often small; larger upscales look blurry on e-ink (ADR-0024).
+ */
+internal const val MAX_IMAGE_UPSCALE = 1.5f
+
+/**
+ * Height budget for a placeholder whose image size is unknown (no loaded dimensions and no
+ * HTML-declared width/height), as a fraction of the page height. Unknown-size images get a
+ * small placeholder instead of a full-width box (ADR-0049).
+ */
+internal const val UNKNOWN_SIZE_PLACEHOLDER_PAGE_FRACTION = 0.1f
+
+/** Real pixel dimensions of a loaded image, fed back into measurement for repagination. */
+internal data class LoadedImageDimensions(val widthPx: Int, val heightPx: Int) {
+  val aspectRatio: Float get() = widthPx.toFloat() / heightPx.toFloat()
+}
+
+/**
+ * Display width in pixels for an image block, shared by measurement and rendering so the
+ * measured height always matches what is drawn.
+ *
+ * Three caps apply, the smallest wins:
+ * - the available text width;
+ * - the page height: the image (plus caption and block chrome) must fit on a single page
+ *   (ADR-0024), so the width is derived from the aspect ratio and the remaining height;
+ *   when the image size is unknown ([sizeKnown] is false), the height budget shrinks to
+ *   [UNKNOWN_SIZE_PLACEHOLDER_PAGE_FRACTION] of the page, but never below
+ *   [minContentHeightPx] plus chrome and caption, so the placeholder content (icon and
+ *   tap-to-retry text) always fits;
+ * - the upscale cap: never more than [MAX_IMAGE_UPSCALE] times the intrinsic width, when known
+ *   (real pixels once loaded, otherwise the HTML-declared width).
+ */
+internal fun resolveImageDisplayWidthPx(
+  availableTextWidthPx: Int,
+  availablePageHeightPx: Int,
+  topChromePx: Int,
+  bottomChromePx: Int,
+  captionHeightPx: Int,
+  aspectRatio: Float,
+  intrinsicWidthPx: Int?,
+  sizeKnown: Boolean = true,
+  minContentHeightPx: Int = 0,
+): Int {
+  val maxWidthByText = availableTextWidthPx.coerceAtLeast(1)
+  val heightBudgetPx = if (sizeKnown) {
+    availablePageHeightPx
+  } else {
+    minOf(
+      maxOf(
+        (availablePageHeightPx * UNKNOWN_SIZE_PLACEHOLDER_PAGE_FRACTION).toInt(),
+        minContentHeightPx + topChromePx + bottomChromePx + captionHeightPx,
+      ),
+      availablePageHeightPx,
+    )
+  }
+  val maxHeightByPage = (
+    heightBudgetPx - topChromePx - bottomChromePx - captionHeightPx
+    ).coerceAtLeast(1)
+  val maxWidthByPage = (maxHeightByPage * aspectRatio).toInt().coerceAtLeast(1)
+  val maxWidthByUpscale = intrinsicWidthPx
+    ?.let { (it * MAX_IMAGE_UPSCALE).toInt().coerceAtLeast(1) }
+    ?: Int.MAX_VALUE
+  return minOf(maxWidthByText, maxWidthByPage, maxWidthByUpscale)
+}
 
 /**
  * Serializes access to [TextMeasurer], which is not thread-safe. Reader View measures text from
@@ -55,6 +124,8 @@ fun ReaderArticleText(
   blocks: List<ReaderBlock>,
   settings: ReaderSettings,
   fontFamily: FontFamily,
+  imageStore: ReaderImageStore? = null,
+  articleId: String = "",
   modifier: Modifier = Modifier,
 ) {
   Column(
@@ -62,18 +133,25 @@ fun ReaderArticleText(
       .fillMaxWidth()
       .padding(horizontal = settings.horizontalMarginsDp.dp),
   ) {
-    blocks.forEach { block ->
-      ReaderBlockView(
-        pageBlock = ReaderPageBlock(
-          block = block,
-          text = block.text,
-          showTopChrome = true,
-          showBottomChrome = true,
-          heightPx = 0,
-        ),
-        settings = settings,
-        fontFamily = fontFamily,
-      )
+    blocks.forEachIndexed { index, block ->
+      // key() prevents Compose from reusing a slot across different blocks after
+      // repagination — an unkeyed slot could flash the previous block's image state.
+      // Index is part of the key so identical duplicate blocks don't collide.
+      key(block, index) {
+        ReaderBlockView(
+          pageBlock = ReaderPageBlock(
+            block = block,
+            text = block.text,
+            showTopChrome = true,
+            showBottomChrome = true,
+            heightPx = 0,
+          ),
+          settings = settings,
+          fontFamily = fontFamily,
+          imageStore = imageStore,
+          articleId = articleId,
+        )
+      }
     }
   }
 }
@@ -83,6 +161,8 @@ internal fun ReaderPageText(
   blocks: List<ReaderPageBlock>,
   settings: ReaderSettings,
   fontFamily: FontFamily,
+  imageStore: ReaderImageStore? = null,
+  articleId: String = "",
   modifier: Modifier = Modifier,
 ) {
   Column(
@@ -90,12 +170,19 @@ internal fun ReaderPageText(
       .fillMaxWidth()
       .padding(horizontal = settings.horizontalMarginsDp.dp),
   ) {
-    blocks.forEach { block ->
-      ReaderBlockView(
-        pageBlock = block,
-        settings = settings,
-        fontFamily = fontFamily,
-      )
+    blocks.forEachIndexed { index, pageBlock ->
+      // key() prevents Compose from reusing a slot across different blocks after
+      // repagination — an unkeyed slot could flash the previous block's image state.
+      // Index is part of the key so identical duplicate blocks don't collide.
+      key(pageBlock.block, index) {
+        ReaderBlockView(
+          pageBlock = pageBlock,
+          settings = settings,
+          fontFamily = fontFamily,
+          imageStore = imageStore,
+          articleId = articleId,
+        )
+      }
     }
   }
 }
@@ -105,12 +192,14 @@ internal fun ReaderBlockView(
   pageBlock: ReaderPageBlock,
   settings: ReaderSettings,
   fontFamily: FontFamily,
+  imageStore: ReaderImageStore? = null,
+  articleId: String = "",
   onTextLayout: ((TextLayoutResult) -> Unit)? = null,
 ) {
   val block = pageBlock.block
   val metrics = readerBlockMetrics(block)
 
-  // Image blocks render as placeholders, not text (ADR-0021).
+  // Image blocks render via Coil with placeholder fallback (ADR-0021, ADR-0023).
   if (block.kind == ReaderBlockKind.IMAGE && block.image != null) {
     Column(
       modifier = Modifier
@@ -120,7 +209,20 @@ internal fun ReaderBlockView(
           bottom = if (pageBlock.showBottomChrome) metrics.spaceAfter else 0.dp,
         ),
     ) {
-      ReaderImageBlock(image = block.image)
+      if (imageStore != null) {
+        ReaderImageBlock(
+          image = block.image,
+          imageStore = imageStore,
+          articleId = articleId,
+          imageWidthPx = pageBlock.imageWidthPx,
+        )
+      } else {
+        // Preview/test context without image store — placeholder only.
+        ReaderImagePlaceholder(
+          image = block.image,
+          imageWidthPx = pageBlock.imageWidthPx,
+        )
+      }
     }
     return
   }
@@ -208,20 +310,28 @@ internal fun rememberMeasuredReaderBlocks(
   settings: ReaderSettings,
   fontFamily: FontFamily,
   availableTextWidthPx: Int,
+  availablePageHeightPx: Int,
+  /** Map of image URL → real pixel dimensions. Triggers remeasurement when images load. */
+  loadedImages: Map<String, LoadedImageDimensions> = emptyMap(),
 ): List<MeasuredReaderBlock>? {
   val density = LocalDensity.current
   val textMeasurer = rememberTextMeasurer()
   val session = remember(textMeasurer) { ReaderTextMeasurementSession(textMeasurer) }
+  // Caption style must match the rendered MaterialTheme.typography.bodySmall caption in
+  // ReaderImageBlock exactly, so measured and rendered heights agree at any alt length.
+  val captionStyle = MaterialTheme.typography.bodySmall
   return produceState<List<MeasuredReaderBlock>?>(
     initialValue = null,
     blocks,
     settings,
     fontFamily,
     availableTextWidthPx,
+    availablePageHeightPx,
     density,
     session,
+    loadedImages,
+    captionStyle,
   ) {
-    value = null
     value = withContext(Dispatchers.Default) {
       blocks.map { block ->
         val metrics = readerBlockMetrics(block)
@@ -246,16 +356,51 @@ internal fun rememberMeasuredReaderBlocks(
           // They never split across pages (ADR-0012, ADR-0024) and never re-wrap.
           // Vertical spacing comes solely from topChromePx/bottomChromePx (block metrics);
           // ReaderImageBlock adds no extra padding, so measured and rendered heights match.
+          // When the image has loaded, its real dimensions replace the HTML-declared
+          // ones, triggering repagination (ADR-0024). The display width is capped so the
+          // image fits on a single page and is never upscaled beyond MAX_IMAGE_UPSCALE.
           if (block.kind == ReaderBlockKind.IMAGE && block.image != null) {
-            val maxImageWidth = (availableTextWidthPx - horizontalChrome).coerceAtLeast(1)
-            val imageHeightPx = (maxImageWidth / block.image.aspectRatio).toInt()
-            // Caption height uses the same line height and spacing as the rendered
-            // MaterialTheme.typography.bodySmall caption in ReaderImageBlock.
-            val captionHeightPx = if (block.image.alt.isNotEmpty()) {
-              IMAGE_CAPTION_LINE_HEIGHT.toPx().roundToInt() + IMAGE_CAPTION_SPACE.roundToPx()
+            val image = block.image
+            val loaded = loadedImages[image.url]
+            val effectiveAspectRatio = loaded?.aspectRatio ?: image.aspectRatio
+            // Size is known once the image loaded or the HTML declared dimensions;
+            // otherwise the placeholder stays small (ADR-0049).
+            val sizeKnown = loaded != null || image.hasDeclaredSize
+            // Caption height is measured with the same style and wrap width as the
+            // rendered caption (fillMaxWidth Text in ReaderImageBlock), so alt text of
+            // arbitrary length wraps identically in measurement and rendering.
+            val captionHeightPx = if (image.alt.isNotEmpty()) {
+              val captionLayout = session.withMeasure {
+                textMeasurer.measure(
+                  text = image.alt,
+                  style = captionStyle,
+                  softWrap = true,
+                  maxLines = Int.MAX_VALUE,
+                  constraints = Constraints(maxWidth = availableTextWidthPx.coerceAtLeast(1)),
+                )
+              }
+              captionLayout.size.height + IMAGE_CAPTION_SPACE.roundToPx()
             } else {
               0
             }
+            val imageWidthPx = resolveImageDisplayWidthPx(
+              availableTextWidthPx = availableTextWidthPx - horizontalChrome,
+              availablePageHeightPx = availablePageHeightPx,
+              topChromePx = topChromePx,
+              bottomChromePx = bottomChromePx,
+              captionHeightPx = captionHeightPx,
+              aspectRatio = effectiveAspectRatio,
+              intrinsicWidthPx = loaded?.widthPx ?: image.widthPx,
+              sizeKnown = sizeKnown,
+              minContentHeightPx = MIN_PLACEHOLDER_HEIGHT.roundToPx(),
+            )
+            val imageHeightPx = (imageWidthPx / effectiveAspectRatio).toInt()
+              // The rendered placeholder enforces MIN_PLACEHOLDER_HEIGHT (touch target,
+              // ADR-0012); measurement must apply the same floor whenever the placeholder
+              // is what renders (image not loaded), so measured and rendered heights agree.
+              .coerceAtLeast(
+                if (loaded == null) MIN_PLACEHOLDER_HEIGHT.roundToPx() else 0,
+              )
             val totalHeight = imageHeightPx + captionHeightPx
             return@with MeasuredReaderBlock(
               block = block,
@@ -265,6 +410,7 @@ internal fun rememberMeasuredReaderBlocks(
               topChromePx = topChromePx,
               bottomChromePx = bottomChromePx,
               layoutFrom = null, // Images never re-wrap around floating buttons.
+              imageWidthPx = imageWidthPx,
             )
           }
 

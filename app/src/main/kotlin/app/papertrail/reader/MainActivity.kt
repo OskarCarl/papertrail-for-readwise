@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
 import app.papertrail.reader.auth.OAuthClient
 import app.papertrail.reader.data.ArticleRepository
+import app.papertrail.reader.data.image.ReaderImageStore
 import app.papertrail.reader.settings.SettingsRepository
 import app.papertrail.reader.ui.PapertrailApp
 import app.papertrail.reader.ui.eink.PapertrailTheme
@@ -23,6 +24,7 @@ class MainActivity : ComponentActivity() {
   private val authRepository get() = container.authRepository
   private val articleRepository: ArticleRepository get() = container.articleRepository
   private val settingsRepository: SettingsRepository get() = container.settingsRepository
+  private val readerImageStore: ReaderImageStore get() = container.readerImageStore
   private var oauthCallbackReceived = false
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,6 +39,7 @@ class MainActivity : ComponentActivity() {
             authRepository = authRepository,
             articleRepository = articleRepository,
             settingsRepository = settingsRepository,
+            readerImageStore = readerImageStore,
             logoutScope = (application as PapertrailApplication).applicationScope,
           )
         }

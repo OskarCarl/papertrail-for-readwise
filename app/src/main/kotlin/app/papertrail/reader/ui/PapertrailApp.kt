@@ -30,6 +30,7 @@ import app.papertrail.reader.R
 import app.papertrail.reader.auth.AuthRepository
 import app.papertrail.reader.auth.model.AuthState
 import app.papertrail.reader.data.ArticleRepository
+import app.papertrail.reader.data.image.ReaderImageStore
 import app.papertrail.reader.settings.SettingsRepository
 import app.papertrail.reader.ui.about.AboutScreen
 import app.papertrail.reader.ui.account.AccountScreen
@@ -71,6 +72,7 @@ fun PapertrailApp(
   authRepository: AuthRepository,
   articleRepository: ArticleRepository,
   settingsRepository: SettingsRepository,
+  readerImageStore: ReaderImageStore,
   logoutScope: CoroutineScope,
 ) {
   val authState by authRepository.state.collectAsStateWithLifecycle()
@@ -180,6 +182,7 @@ fun PapertrailApp(
                 articleRepository = articleRepository,
                 settingsRepository = settingsRepository,
                 articleId = route.articleId,
+                imageStore = readerImageStore,
               ),
             )
             ReaderScreen(

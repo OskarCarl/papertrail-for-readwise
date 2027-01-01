@@ -36,6 +36,10 @@ data class ReaderImage(
       }
     }
 
+  /** True when the HTML declared usable width and height attributes. */
+  val hasDeclaredSize: Boolean
+    get() = widthPx?.takeIf { it > 0 } != null && heightPx?.takeIf { it > 0 } != null
+
   private companion object {
     const val DEFAULT_ASPECT_RATIO = 16f / 9f
   }

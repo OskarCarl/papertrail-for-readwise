@@ -1,5 +1,6 @@
 package app.papertrail.reader.data
 
+import app.papertrail.reader.data.image.SampleImageFixtures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -42,5 +43,14 @@ class SampleArticlesTest {
       val hosts = hostPattern.findAll(html).map { it.groupValues[1] }.toSet()
       assertEquals("Unexpected hosts in $id: $hosts", setOf("example.invalid"), hosts)
     }
+  }
+
+  @Test
+  fun imageSampleArticleReferencesExactlyTheSeededImageUrls() {
+    val html = checkNotNull(SampleArticles.htmlById[SampleImageFixtures.SAMPLE_ARTICLE_ID]) {
+      "No HTML for ${SampleImageFixtures.SAMPLE_ARTICLE_ID}"
+    }
+    val srcs = Regex("src=\"([^\"]+)\"").findAll(html).map { it.groupValues[1] }.toSet()
+    assertEquals(SampleImageFixtures.images.map { it.url }.toSet(), srcs)
   }
 }

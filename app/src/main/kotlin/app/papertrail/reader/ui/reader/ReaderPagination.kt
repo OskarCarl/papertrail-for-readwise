@@ -16,6 +16,11 @@ internal data class MeasuredReaderBlock(
    * line. Null when the block can't be narrowed. Returned offsets are absolute.
    */
   val layoutFrom: ((offset: Int, insetPx: Int) -> List<ReaderTextLine>)? = null,
+  /**
+   * Display width computed during measurement for IMAGE blocks (page-fit and upscale caps,
+   * ADR-0024). Null for text blocks; rendering falls back to the full text width when null.
+   */
+  val imageWidthPx: Int? = null,
 )
 
 internal data class ReaderPageBlock(
@@ -28,6 +33,8 @@ internal data class ReaderPageBlock(
   val endInsetPx: Int = 0,
   /** Whether the block's trailing text was measured as needing its own line. */
   val trailingOnOwnLine: Boolean = false,
+  /** Measured display width for IMAGE blocks; null falls back to the full text width. */
+  val imageWidthPx: Int? = null,
 )
 
 /**
@@ -138,6 +145,7 @@ internal fun paginateReaderBlocks(
         heightPx = height,
         endInsetPx = segment.insetPx,
         trailingOnOwnLine = segment.measured.trailingOnOwnLine,
+        imageWidthPx = segment.measured.imageWidthPx,
       )
       segments += segment
       usedHeight += height
@@ -254,6 +262,7 @@ internal fun paginateReaderBlocks(
         heightPx = topChrome + textHeight + bottomChrome,
         endInsetPx = currentInset,
         trailingOnOwnLine = measured.trailingOnOwnLine,
+        imageWidthPx = measured.imageWidthPx,
       )
       segments += PageSegment(measured, placed, currentInset)
       hasNew = true

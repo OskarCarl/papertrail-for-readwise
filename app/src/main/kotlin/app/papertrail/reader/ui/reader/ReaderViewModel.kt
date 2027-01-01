@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.papertrail.reader.data.Article
 import app.papertrail.reader.data.ArticleRepository
+import app.papertrail.reader.data.image.ReaderImageStore
 import app.papertrail.reader.settings.ReaderSettings
 import app.papertrail.reader.settings.SettingsRepository
 import kotlinx.coroutines.CancellationException
@@ -41,6 +42,7 @@ class ReaderViewModel(
   private val articleRepository: ArticleRepository,
   settingsRepository: SettingsRepository,
   private val articleId: String,
+  val imageStore: ReaderImageStore? = null,
   private val htmlParser: ReaderHtmlParser = ReaderHtmlParser(),
   private val parsingDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
@@ -112,9 +114,10 @@ class ReaderViewModel(
       articleRepository: ArticleRepository,
       settingsRepository: SettingsRepository,
       articleId: String,
+      imageStore: ReaderImageStore? = null,
     ) = viewModelFactory {
       initializer {
-        ReaderViewModel(articleRepository, settingsRepository, articleId)
+        ReaderViewModel(articleRepository, settingsRepository, articleId, imageStore)
       }
     }
   }

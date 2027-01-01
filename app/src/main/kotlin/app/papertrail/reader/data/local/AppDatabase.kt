@@ -6,11 +6,17 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 
-@Database(entities = [ArticleEntity::class], version = 2, exportSchema = false)
+@Database(
+  entities = [ArticleEntity::class, ImageCacheEntity::class],
+  version = 3,
+  exportSchema = false,
+)
 @TypeConverters(ArticleContentStateConverter::class)
 abstract class AppDatabase : RoomDatabase() {
 
   abstract fun articleDao(): ArticleDao
+
+  abstract fun imageCacheDao(): ImageCacheDao
 
   companion object {
     @Volatile
